@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard · Student · OJTrack</title>
+  <meta name="description" content="Student dashboard: hours progress, requirements and recent activity.">
+  <meta name="theme-color" content="#1C352D">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C352D'/%3E%3Cpath d='M16 6a10 10 0 1 1-10 10' fill='none' stroke='%23A6B28B' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M11 16.5l3.5 3.5 6.5-7' fill='none' stroke='%23F9F6F3' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/tokens.css">
+  <link rel="stylesheet" href="../../css/app.css">
+</head>
+<body data-role="student" data-page="dashboard" data-title="Dashboard">
+<a class="skip-link" href="#content">Skip to content</a>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <main class="content page-enter" id="content">
+
+      <section class="card hero-card" aria-labelledby="hello">
+        <div class="big-ring">
+          <svg class="ring" viewBox="0 0 120 120" data-ring="64" aria-hidden="true">
+            <circle class="ring-track" cx="60" cy="60" r="52"/>
+            <circle class="ring-fill" cx="60" cy="60" r="52"/>
+          </svg>
+          <div class="big-ring-label"><b class="num" data-count="312">0</b><small>of 486 hours</small></div>
+        </div>
+        <div>
+          <h2 id="hello">Good morning, Andrea.</h2>
+          <p>You're 64% of the way there. At 8 hours a day you finish in about 22 working days, well before the April 30 end date.</p>
+          <div class="actions">
+            <a class="btn btn--sage" href="hours.html"><i data-icon="plus"></i>Log today's hours</a>
+            <a class="btn btn--light" href="requirements.html"><i data-icon="upload"></i>Upload a requirement</a>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid g-4" data-stagger>
+        <div class="card stat">
+          <span class="stat-icon"><i data-icon="checkCircle"></i></span>
+          <small>Confirmed hours</small>
+          <b class="num"><span data-count="312">0</span><small>hrs</small></b>
+          <span class="trend">+15.5 confirmed this week</span>
+        </div>
+        <div class="card stat">
+          <span class="stat-icon stat-icon--forest"><i data-icon="clock"></i></span>
+          <small>Waiting for supervisor</small>
+          <b class="num"><span data-count="16">0</span><small>hrs</small></b>
+          <span class="hint">2 entries from Dec 10-11</span>
+        </div>
+        <div class="card stat">
+          <span class="stat-icon"><i data-icon="file"></i></span>
+          <small>Requirements approved</small>
+          <b class="num"><span data-count="3">0</span><small>of 6</small></b>
+          <span class="hint">1 with coordinator</span>
+        </div>
+        <div class="card stat">
+          <span class="stat-icon stat-icon--peach"><i data-icon="flag"></i></span>
+          <small>Flagged by AI</small>
+          <b class="num"><span data-count="1">0</span><small>upload</small></b>
+          <span class="hint">Coordinator will decide</span>
+        </div>
+      </div>
+
+      <div class="grid g-main">
+        <section class="card">
+          <div class="card-head">
+            <div><h3>This week</h3><p>Hours logged per day</p></div>
+            <a class="link" href="hours.html">See all logs</a>
+          </div>
+          <div class="chart" id="week-chart"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><div><h3>Recent activity</h3><p>Updates on your hours and uploads</p></div></div>
+          <div class="list">
+            <div class="list-item"><span class="li-icon" style="background:var(--peach-30);color:var(--peach-dark)"><i data-icon="flag"></i></span><div class="list-main"><b>Endorsement Letter flagged</b><small>AI: signature field not found · Dec 11</small></div></div>
+            <div class="list-item"><span class="li-icon" style="background:var(--sage-20);color:#4a5636"><i data-icon="checkCircle"></i></span><div class="list-main"><b>7.5 hours confirmed</b><small>Engr. Dalisay · Dec 9</small></div></div>
+            <div class="list-item"><span class="li-icon" style="background:var(--clay-15);color:#8a3420"><i data-icon="return"></i></span><div class="list-main"><b>Dec 4 entry returned</b><small>"Please add time out" · Dec 5</small></div></div>
+            <div class="list-item"><span class="li-icon" style="background:var(--sage-20);color:#4a5636"><i data-icon="file"></i></span><div class="list-main"><b>Medical Certificate approved</b><small>Prof. Abellana · Nov 14</small></div></div>
+          </div>
+        </section>
+      </div>
+
+      <section>
+        <div class="page-head" style="margin-bottom:16px">
+          <div><h2>Requirements</h2><p>Six documents for this program. Your coordinator approves each one.</p></div>
+          <a class="btn btn--ghost" href="requirements.html">Open requirements <i data-icon="arrow"></i></a>
+        </div>
+        <div class="grid g-3" id="req-grid" data-stagger></div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<script src="../../js/icons.js"></script>
+<script src="../../js/data.js"></script>
+<script src="../../js/motion.js"></script>
+<script src="../../js/app.js"></script>
+<script>
+  // weekly chart
+  document.getElementById('week-chart').innerHTML = OJ.student.weekly.map(function (d) {
+    return '<div class="chart-col"><div class="chart-bar" style="--h:' + Math.max(d.h / 8 * 100, 3) + '%" data-v="' + d.h + 'h"></div><span>' + d.d + '</span></div>';
+  }).join('');
+
+  // requirement cards
+  document.getElementById('req-grid').innerHTML = OJ.requirements.map(function (r) {
+    return '<a class="card req-card' + (r.ai === 'flagged' ? ' is-flag' : '') + '" href="requirements.html">' +
+      '<div class="req-top"><h3>' + r.name + '</h3>' + badge(STATUS, r.status) + '</div>' +
+      '<p>' + r.note + '</p>' +
+      '<div class="req-meta"><span>' + (r.due === 'Done' ? 'Completed' : 'Due ' + r.due) + '</span>' + (r.ai ? badge(FLAG, r.ai) : '') + '</div></a>';
+  }).join('');
+</script>
+</body>
+</html>

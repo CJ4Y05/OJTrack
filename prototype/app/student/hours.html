@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log hours · Student · OJTrack</title>
+  <meta name="description" content="Log OJT hours and see which entries your supervisor has confirmed.">
+  <meta name="theme-color" content="#1C352D">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C352D'/%3E%3Cpath d='M16 6a10 10 0 1 1-10 10' fill='none' stroke='%23A6B28B' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M11 16.5l3.5 3.5 6.5-7' fill='none' stroke='%23F9F6F3' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/tokens.css">
+  <link rel="stylesheet" href="../../css/app.css">
+</head>
+<body data-role="student" data-page="hours" data-title="Log hours">
+<a class="skip-link" href="#content">Skip to content</a>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <main class="content page-enter" id="content">
+
+      <div class="page-head">
+        <div><h2>Log your hours</h2><p>One entry per day. Your host supervisor confirms each one before it counts.</p></div>
+      </div>
+
+      <div class="grid g-main">
+        <section class="card" aria-labelledby="new-entry">
+          <div class="card-head"><div><h3 id="new-entry">New entry</h3><p>Hours are worked out from time in and time out, minus a 1-hour lunch break.</p></div></div>
+          <form class="form-grid" id="log-form" novalidate>
+            <div class="field">
+              <label for="date">Date</label>
+              <input class="input" id="date" type="date" value="2026-12-12">
+              <p class="field-error" id="date-error"></p>
+            </div>
+            <div class="field">
+              <label for="hrs">Hours</label>
+              <input class="input num" id="hrs" type="text" value="8.0" readonly aria-describedby="hrs-hint">
+              <p class="hint" id="hrs-hint">Calculated for you</p>
+            </div>
+            <div class="field">
+              <label for="tin">Time in</label>
+              <input class="input" id="tin" type="time" value="08:00">
+              <p class="field-error" id="tin-error"></p>
+            </div>
+            <div class="field">
+              <label for="tout">Time out</label>
+              <input class="input" id="tout" type="time" value="17:00">
+              <p class="field-error" id="tout-error"></p>
+            </div>
+            <div class="field full">
+              <label for="task">What did you work on?</label>
+              <textarea class="textarea" id="task" placeholder="e.g. Set up three workstations for the records unit"></textarea>
+              <p class="field-error" id="task-error"></p>
+            </div>
+            <div class="full" style="display:flex;gap:10px;flex-wrap:wrap">
+              <button class="btn" type="submit"><i data-icon="check"></i>Submit for confirmation</button>
+              <button class="btn btn--ghost" type="reset">Clear</button>
+            </div>
+          </form>
+        </section>
+
+        <aside class="grid" style="align-content:start">
+          <div class="card stat">
+            <span class="stat-icon"><i data-icon="clock"></i></span>
+            <small>Hours left</small>
+            <b class="num"><span data-count="174">0</span><small>of 486</small></b>
+            <div class="bar bar--sage" style="margin-top:8px"><span data-bar="64"></span></div>
+          </div>
+          <div class="callout">
+            <i data-icon="info"></i>
+            <div><b>Returned entries</b><br>If your supervisor returns an entry, fix it and submit it again. Returned hours don't count yet.</div>
+          </div>
+        </aside>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <div><h3>Your logs</h3><p>December 2026</p></div>
+          <div class="filters" role="group" aria-label="Filter logs">
+            <button class="filter" type="button" aria-pressed="true" data-f="all">All</button>
+            <button class="filter" type="button" aria-pressed="false" data-f="pending">Waiting</button>
+            <button class="filter" type="button" aria-pressed="false" data-f="confirmed">Confirmed</button>
+            <button class="filter" type="button" aria-pressed="false" data-f="returned">Returned</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Date</th><th>Time</th><th>Hours</th><th>Task</th><th>Status</th></tr></thead>
+            <tbody id="log-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<script src="../../js/icons.js"></script>
+<script src="../../js/data.js"></script>
+<script src="../../js/motion.js"></script>
+<script src="../../js/app.js"></script>
+<script>
+  const logs = OJ.hoursLog.slice();
+  function row(l) {
+    return '<tr data-s="' + l.status + '"><td class="num" style="white-space:nowrap">' + l.date + '</td><td class="num" style="white-space:nowrap">' + l.in + ' – ' + l.out + '</td><td class="num"><b>' + l.hrs + '</b></td><td class="task">' + l.task + '</td><td>' + badge(STATUS, l.status) + '</td></tr>';
+  }
+  function render(filter) {
+    document.getElementById('log-body').innerHTML = logs.filter(function (l) { return filter === 'all' || l.status === filter; }).map(row).join('');
+  }
+  render('all');
+
+  document.querySelectorAll('.filter').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('.filter').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+      b.setAttribute('aria-pressed', 'true');
+      render(b.dataset.f);
+    });
+  });
+
+  // hours = time out - time in - 1 hour lunch
+  const tin = document.getElementById('tin'), tout = document.getElementById('tout'), hrs = document.getElementById('hrs');
+  function calc() {
+    const a = tin.value.split(':'), b = tout.value.split(':');
+    const h = (b[0] * 60 + +b[1] - (a[0] * 60 + +a[1])) / 60 - 1;
+    hrs.value = h > 0 ? h.toFixed(1) : '0.0';
+    return h;
+  }
+  tin.addEventListener('input', calc); tout.addEventListener('input', calc);
+
+  function err(id, msg) {
+    document.getElementById(id + '-error').textContent = msg;
+    document.getElementById(id).closest('.field').classList.toggle('is-invalid', !!msg);
+  }
+  document.getElementById('log-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const task = document.getElementById('task').value.trim();
+    const h = calc();
+    err('task', task ? '' : 'Write a short line about what you did.');
+    err('tout', h > 0 ? '' : 'Time out must be after time in.');
+    if (!task || h <= 0) return;
+    const d = new Date(document.getElementById('date').value + 'T00:00');
+    const fmt = function (t) { const p = t.split(':'); const hh = +p[0]; return ((hh + 11) % 12 + 1) + ':' + p[1] + (hh < 12 ? ' AM' : ' PM'); };
+    logs.unshift({ date: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), in: fmt(tin.value), out: fmt(tout.value), hrs: +h.toFixed(1), task: task, status: 'pending' });
+    document.querySelector('.filter[data-f="all"]').click();
+    const first = document.querySelector('#log-body tr');
+    first.style.background = 'var(--sage-20)';
+    first.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' });
+    setTimeout(function () { first.style.transition = 'background-color 1s'; first.style.background = ''; }, 1200);
+    e.target.reset(); calc();
+    toast('Entry sent to Engr. Dalisay for confirmation.');
+  });
+</script>
+</body>
+</html>

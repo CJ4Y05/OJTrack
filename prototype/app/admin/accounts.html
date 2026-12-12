@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Accounts · Admin · OJTrack</title>
+  <meta name="description" content="Create and manage OJTrack accounts for students, host supervisors and coordinators.">
+  <meta name="theme-color" content="#1C352D">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C352D'/%3E%3Cpath d='M16 6a10 10 0 1 1-10 10' fill='none' stroke='%23A6B28B' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M11 16.5l3.5 3.5 6.5-7' fill='none' stroke='%23F9F6F3' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/tokens.css">
+  <link rel="stylesheet" href="../../css/app.css">
+</head>
+<body data-role="admin" data-page="accounts" data-title="Accounts">
+<a class="skip-link" href="#content">Skip to content</a>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <main class="content page-enter" id="content">
+
+      <div class="page-head">
+        <div><h2>Accounts</h2><p>Only the admin creates accounts. Nobody can sign themselves up.</p></div>
+        <div class="actions"><button class="btn" type="button" data-open="new-modal"><i data-icon="plus"></i>Create account</button></div>
+      </div>
+
+      <div class="filters" role="group" aria-label="Filter by role" id="filters">
+        <button class="filter" type="button" aria-pressed="true" data-f="all">All</button>
+        <button class="filter" type="button" aria-pressed="false" data-f="Student">Students</button>
+        <button class="filter" type="button" aria-pressed="false" data-f="Host Supervisor">Host supervisors</button>
+        <button class="filter" type="button" aria-pressed="false" data-f="OJT Coordinator">Coordinators</button>
+      </div>
+
+      <section class="card">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="callout"><i data-icon="shield"></i><div>Collect only what OJT tracking needs: name, program or host office, and role. This follows the Data Privacy Act (RA 10173).</div></div>
+
+    </main>
+  </div>
+</div>
+
+<div class="modal" id="new-modal" role="dialog" aria-modal="true" aria-labelledby="nm-title" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <div><h2 id="nm-title">Create account</h2><p class="hint" style="margin-top:6px">The person gets a username and a temporary password to change on first sign-in.</p></div>
+      <button class="icon-btn" type="button" data-close aria-label="Close"><i data-icon="x"></i></button>
+    </div>
+    <form class="form-grid" id="new-form" novalidate>
+      <div class="field full">
+        <label for="n-name">Full name</label>
+        <input class="input" id="n-name" autocomplete="off">
+        <p class="field-error" id="n-name-error"></p>
+      </div>
+      <div class="field">
+        <label for="n-role">Role</label>
+        <select class="select" id="n-role">
+          <option>Student</option><option>Host Supervisor</option><option>OJT Coordinator</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="n-user">Username</label>
+        <input class="input" id="n-user" autocomplete="off">
+        <p class="field-error" id="n-user-error"></p>
+      </div>
+      <div class="field full" id="n-extra-wrap">
+        <label for="n-extra">Program</label>
+        <select class="select" id="n-extra"><option>BS Information Technology</option></select>
+      </div>
+      <div class="modal-actions full" style="margin-top:4px">
+        <button class="btn btn--ghost" type="button" data-close>Cancel</button>
+        <button class="btn" type="submit"><i data-icon="plus"></i>Create account</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="../../js/icons.js"></script>
+<script src="../../js/data.js"></script>
+<script src="../../js/motion.js"></script>
+<script src="../../js/app.js"></script>
+<script>
+  const list = OJ.accountList.slice();
+  let filter = 'all';
+  function render(highlight) {
+    document.getElementById('rows').innerHTML = list.filter(function (a) { return filter === 'all' || a.role === filter; }).map(function (a, i) {
+      const ini = a.name.replace(/^(Engr\.|Prof\.)\s/, '').split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2);
+      return '<tr' + (highlight && i === 0 ? ' class="is-new"' : '') + '><td><span class="who"><span class="avatar avatar--sm' + (a.role === 'Student' ? ' avatar--sage' : '') + '">' + ini + '</span>' + a.name + '</span></td>' +
+        '<td class="num">' + a.user + '</td><td>' + a.role + '</td>' +
+        '<td><span class="badge badge--' + (a.status === 'Active' ? 'ok' : 'wait') + '">' + a.status + '</span></td>' +
+        '<td class="hint">' + a.last + '</td>' +
+        '<td><div class="row-actions"><button class="btn btn--sm btn--ghost js-reset" type="button">Reset password</button></div></td></tr>';
+    }).join('');
+    const n = document.querySelector('tr.is-new');
+    if (n) { n.style.background = 'var(--sage-20)'; n.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'ease-out' }); setTimeout(function () { n.style.transition = 'background-color 1s'; n.style.background = ''; }, 1400); }
+  }
+  render();
+
+  document.getElementById('filters').addEventListener('click', function (e) {
+    const b = e.target.closest('.filter'); if (!b) return;
+    document.querySelectorAll('.filter').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+    b.setAttribute('aria-pressed', 'true');
+    filter = b.dataset.f; render();
+  });
+  document.getElementById('rows').addEventListener('click', function (e) {
+    if (e.target.closest('.js-reset')) toast('A temporary password was created for this account.', 'lock');
+  });
+
+  // the extra field changes with the role
+  const role = document.getElementById('n-role'), extra = document.getElementById('n-extra');
+  role.addEventListener('change', function () {
+    const lab = document.querySelector('label[for="n-extra"]');
+    if (role.value === 'Host Supervisor') { lab.textContent = 'Host office'; extra.innerHTML = '<option>Riverbend Digital Office</option><option>Hillside Cooperative Bank</option>'; }
+    else { lab.textContent = 'Program'; extra.innerHTML = '<option>BS Information Technology</option>'; }
+  });
+  // suggest a username from the name
+  document.getElementById('n-name').addEventListener('input', function (e) {
+    const parts = e.target.value.trim().toLowerCase().split(/\s+/);
+    if (parts[0]) document.getElementById('n-user').value = (parts[0][0] || '') + (parts[parts.length - 1] || '').replace(/[^a-z]/g, '');
+  });
+
+  document.getElementById('new-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const name = document.getElementById('n-name').value.trim();
+    const user = document.getElementById('n-user').value.trim();
+    document.getElementById('n-name-error').textContent = name ? '' : 'Enter the full name.';
+    document.getElementById('n-user-error').textContent = user ? '' : 'Enter a username.';
+    document.getElementById('n-name').closest('.field').classList.toggle('is-invalid', !name);
+    document.getElementById('n-user').closest('.field').classList.toggle('is-invalid', !user);
+    if (!name || !user) return;
+    list.unshift({ name: name, user: user, role: role.value, status: 'Active', last: 'Never' });
+    closeModal(document.getElementById('new-modal'));
+    e.target.reset();
+    filter = 'all';
+    document.querySelectorAll('.filter').forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.f === 'all')); });
+    render(true);
+    toast('Account created for ' + name + '.', 'users');
+  });
+
+  // opened from "Create account" elsewhere
+  if (location.search.indexOf('new=1') > -1) setTimeout(function () { openModal('new-modal'); }, 400);
+</script>
+</body>
+</html>

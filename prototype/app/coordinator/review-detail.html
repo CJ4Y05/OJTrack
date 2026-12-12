@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review S-1042 · OJT Coordinator · OJTrack</title>
+  <meta name="description" content="Review one uploaded document with the AI pre-check result beside it, then make the final decision.">
+  <meta name="theme-color" content="#1C352D">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C352D'/%3E%3Cpath d='M16 6a10 10 0 1 1-10 10' fill='none' stroke='%23A6B28B' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M11 16.5l3.5 3.5 6.5-7' fill='none' stroke='%23F9F6F3' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/tokens.css">
+  <link rel="stylesheet" href="../../css/app.css">
+</head>
+<body data-role="coordinator" data-page="review-detail" data-title="Review upload">
+<a class="skip-link" href="#content">Skip to content</a>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <main class="content page-enter" id="content">
+
+      <div class="page-head">
+        <div>
+          <a class="link" href="review.html" style="font-size:var(--fs-sm)">← Back to queue</a>
+          <h2 style="margin-top:8px">Endorsement Letter · Andrea Villanueva</h2>
+          <p>Upload S-1042 · Dec 11, 2:14 PM · endorsement-letter.jpg</p>
+        </div>
+        <span class="badge badge--flag" id="state-badge">Needs review</span>
+      </div>
+
+      <div class="grid g-main">
+        <section class="doc-view" aria-label="Uploaded document">
+          <div class="doc-paper">
+            <h4>ENDORSEMENT LETTER</h4>
+            <mark>December 11, 2026</mark>
+            <div class="ln" style="width:40%"></div>
+            <div class="ln" style="width:55%"></div>
+            <div class="ln" style="width:30%;margin-bottom:12px"></div>
+            <p>Dear Prof. Abellana,</p>
+            <div class="ln"></div><div class="ln" style="width:94%"></div>
+            <p>This is to endorse <mark>Andrea Villanueva</mark>, a BSIT student, for on-the-job training at our office…</p>
+            <div class="ln"></div><div class="ln" style="width:88%"></div><div class="ln" style="width:92%"></div><div class="ln" style="width:70%"></div>
+            <p style="margin-top:8px">Respectfully,</p>
+            <div class="missing">Signature field not found</div>
+          </div>
+        </section>
+
+        <aside class="grid" style="align-content:start">
+          <section class="card">
+            <div class="card-head"><div><h3>AI pre-check</h3><p>Notes only. You make the decision.</p></div><span class="badge badge--flag">Needs review</span></div>
+            <p class="hint" style="margin-bottom:6px">Document type</p>
+            <div class="conf" style="margin-bottom:18px">
+              <b style="font-size:var(--fs-sm);white-space:nowrap">Endorsement Letter</b>
+              <div class="bar bar--sage"><span data-bar="91"></span></div>
+              <b class="num" style="font-size:var(--fs-sm)">91%</b>
+            </div>
+            <p class="hint" style="margin-bottom:8px">Required items</p>
+            <ul class="check-list">
+              <li class="ok"><i data-icon="check"></i>Student name found</li>
+              <li class="ok"><i data-icon="check"></i>Date found</li>
+              <li class="miss"><i data-icon="x"></i>Signature field not found</li>
+            </ul>
+            <p class="hint" style="margin-top:14px">OCR read 214 words · confidence 88%</p>
+          </section>
+
+          <section class="card" aria-labelledby="dec-title">
+            <div class="card-head"><div><h3 id="dec-title">Your decision</h3><p>Recorded as Coord_Review with your name</p></div></div>
+            <div class="decision" id="decision">
+              <button class="btn btn--sage" type="button" data-d="approve"><i data-icon="checkCircle"></i>Approve</button>
+              <button class="btn btn--ghost" type="button" data-d="resubmit"><i data-icon="upload"></i>Ask for a new upload</button>
+              <button class="btn btn--danger" type="button" data-d="reject"><i data-icon="x"></i>Reject</button>
+            </div>
+            <div class="field" style="margin-top:14px">
+              <label for="note">Note to the student (optional)</label>
+              <textarea class="textarea" id="note" placeholder="e.g. Please have your host office sign the letter and upload it again."></textarea>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- confirm decision -->
+<div class="modal" id="dec-modal" role="dialog" aria-modal="true" aria-labelledby="dm-title" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="dm-title">Approve this document?</h2>
+      <button class="icon-btn" type="button" data-close aria-label="Close"><i data-icon="x"></i></button>
+    </div>
+    <p id="dm-text">The AI flagged a missing signature field. You're approving it anyway, so it will count as a disagreement in the AI accuracy numbers.</p>
+    <div class="modal-actions">
+      <button class="btn btn--ghost" type="button" data-close>Cancel</button>
+      <button class="btn" type="button" id="dm-go">Yes, approve</button>
+    </div>
+  </div>
+</div>
+
+<script src="../../js/icons.js"></script>
+<script src="../../js/data.js"></script>
+<script src="../../js/motion.js"></script>
+<script src="../../js/app.js"></script>
+<script>
+  const TEXT = {
+    approve:  ['Approve this document?', 'The AI flagged a missing signature field. If you approve it anyway, it counts as a disagreement in the AI accuracy numbers.', 'Yes, approve', 'Approved', 'ok'],
+    resubmit: ['Ask for a new upload?', 'Andrea will be told to upload the letter again, with your note.', 'Send request', 'New upload requested', 'wait'],
+    reject:   ['Reject this document?', 'Andrea will see it as rejected, with your note, and can upload a different file.', 'Yes, reject', 'Rejected', 'bad']
+  };
+  let choice = null;
+  document.getElementById('decision').addEventListener('click', function (e) {
+    const b = e.target.closest('[data-d]'); if (!b) return;
+    choice = b.dataset.d;
+    document.getElementById('dm-title').textContent = TEXT[choice][0];
+    document.getElementById('dm-text').textContent = TEXT[choice][1];
+    document.getElementById('dm-go').textContent = TEXT[choice][2];
+    openModal('dec-modal');
+  });
+  document.getElementById('dm-go').addEventListener('click', function () {
+    closeModal(document.getElementById('dec-modal'));
+    const t = TEXT[choice];
+    const badgeEl = document.getElementById('state-badge');
+    badgeEl.className = 'badge badge--' + t[4];
+    badgeEl.textContent = t[3];
+    badgeEl.animate([{ transform: 'scale(.7)', opacity: 0 }, { transform: 'scale(1.08)' }, { transform: 'none', opacity: 1 }], { duration: 480, easing: 'ease-out' });
+    document.querySelectorAll('#decision .btn').forEach(function (x) { x.disabled = true; });
+    toast(t[3] + '. Andrea has been notified.');
+    setTimeout(function () { leaveTo('review.html'); }, 2200);
+  });
+</script>
+</body>
+</html>

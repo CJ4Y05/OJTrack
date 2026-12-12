@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Requirements · Student · OJTrack</title>
+  <meta name="description" content="Upload OJT requirements and see the AI pre-check and coordinator status of each one.">
+  <meta name="theme-color" content="#1C352D">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C352D'/%3E%3Cpath d='M16 6a10 10 0 1 1-10 10' fill='none' stroke='%23A6B28B' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M11 16.5l3.5 3.5 6.5-7' fill='none' stroke='%23F9F6F3' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/tokens.css">
+  <link rel="stylesheet" href="../../css/app.css">
+</head>
+<body data-role="student" data-page="requirements" data-title="Requirements">
+<a class="skip-link" href="#content">Skip to content</a>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <main class="content page-enter" id="content">
+
+      <div class="page-head">
+        <div><h2>Requirements</h2><p>3 of 6 approved. Upload a clear scan of a typed or printed document.</p></div>
+      </div>
+
+      <div class="grid g-main">
+        <section class="card" aria-labelledby="up-title">
+          <div class="card-head"><div><h3 id="up-title">Upload a document</h3><p>PDF, JPG or PNG, up to 10 MB</p></div></div>
+
+          <div id="upload-step">
+            <div class="field" style="margin-bottom:16px">
+              <label for="req-type">Which requirement is this?</label>
+              <select class="select" id="req-type">
+                <option value="mar">Monthly Accomplishment Report</option>
+                <option value="end">Endorsement Letter (upload again)</option>
+                <option value="eval">Supervisor Evaluation Form</option>
+              </select>
+            </div>
+            <label class="dropzone" id="dropzone" for="file">
+              <span class="dz-icon"><i data-icon="upload"></i></span>
+              <b>Drop your file here, or click to choose</b>
+              <small>Make sure all four corners of the page are visible</small>
+              <input class="sr-only" id="file" type="file" accept=".pdf,.jpg,.jpeg,.png">
+            </label>
+          </div>
+
+          <div id="check-step" hidden>
+            <div class="list-item" style="padding-top:0">
+              <span class="li-icon"><i data-icon="file"></i></span>
+              <div class="list-main"><b id="file-name">monthly-report-dec.pdf</b><small id="file-meta">Monthly Accomplishment Report</small></div>
+            </div>
+            <div class="ai-steps" id="ai-steps" style="margin-top:16px">
+              <div class="ai-step"><span class="s-dot"></span>Cleaning the image<small>OpenCV</small></div>
+              <div class="ai-step"><span class="s-dot"></span>Reading the text<small>Tesseract OCR</small></div>
+              <div class="ai-step"><span class="s-dot"></span>Identifying the document type<small>Classifier</small></div>
+              <div class="ai-step"><span class="s-dot"></span>Checking required items<small>Name, date, signature field</small></div>
+            </div>
+          </div>
+
+          <div id="result-step" hidden>
+            <div class="callout callout--peach" style="margin-bottom:16px">
+              <i data-icon="flag"></i>
+              <div><b>Flagged: signature field not found. Sent to your coordinator.</b><br>The AI doesn't approve or reject. Prof. Abellana will make the decision.</div>
+            </div>
+            <div class="conf" style="margin-bottom:14px">
+              <span id="res-type" style="font-size:var(--fs-sm);font-weight:600">Monthly Accomplishment Report</span>
+              <div class="bar bar--sage"><span id="conf-bar"></span></div>
+              <b class="num" style="font-size:var(--fs-sm)">93%</b>
+            </div>
+            <ul class="check-list">
+              <li class="ok"><i data-icon="check"></i>Student name found: Andrea Villanueva</li>
+              <li class="ok"><i data-icon="check"></i>Date found: December 2026</li>
+              <li class="miss"><i data-icon="x"></i>Signature field not found</li>
+            </ul>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
+              <button class="btn" type="button" id="again"><i data-icon="upload"></i>Upload another file</button>
+            </div>
+          </div>
+        </section>
+
+        <aside class="grid" style="align-content:start">
+          <div class="card">
+            <div class="card-head"><div><h3>Tips for a clean check</h3></div></div>
+            <ul class="check-list">
+              <li class="ok"><i data-icon="check"></i>Typed or printed, in English</li>
+              <li class="ok"><i data-icon="check"></i>Flat, bright, not blurry</li>
+              <li class="ok"><i data-icon="check"></i>Name, date and signature line visible</li>
+              <li class="miss"><i data-icon="x"></i>Handwritten forms can't be read</li>
+            </ul>
+          </div>
+        </aside>
+      </div>
+
+      <section class="card">
+        <div class="card-head"><div><h3>All requirements</h3><p>Status from your coordinator, with the AI note for each upload</p></div></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Requirement</th><th>Due</th><th>AI pre-check</th><th>Status</th><th>Note</th></tr></thead>
+            <tbody id="req-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<script src="../../js/icons.js"></script>
+<script src="../../js/data.js"></script>
+<script src="../../js/motion.js"></script>
+<script src="../../js/app.js"></script>
+<script>
+  function renderTable() {
+    document.getElementById('req-body').innerHTML = OJ.requirements.map(function (r) {
+      return '<tr id="r-' + r.id + '"><td><b>' + r.name + '</b></td><td class="num" style="white-space:nowrap">' + (r.due === 'Done' ? '—' : r.due) + '</td><td>' + (r.ai ? badge(FLAG, r.ai) : '<span class="hint">No upload yet</span>') + '</td><td>' + badge(STATUS, r.status) + '</td><td class="task">' + r.note + '</td></tr>';
+    }).join('');
+  }
+  renderTable();
+
+  const dz = document.getElementById('dropzone'), file = document.getElementById('file');
+  ['dragenter', 'dragover'].forEach(function (ev) { dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.add('is-over'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.remove('is-over'); }); });
+  dz.addEventListener('drop', function (e) { if (e.dataTransfer.files[0]) start(e.dataTransfer.files[0].name); });
+  file.addEventListener('change', function () { if (file.files[0]) start(file.files[0].name); });
+
+  // a pretend run of the AI pipeline
+  function start(name) {
+    const sel = document.getElementById('req-type');
+    document.getElementById('file-name').textContent = name;
+    const label = sel.options[sel.selectedIndex].text.replace(' (upload again)', '');
+    document.getElementById('file-meta').textContent = label;
+    document.getElementById('res-type').textContent = label;
+    document.getElementById('upload-step').hidden = true;
+    document.getElementById('check-step').hidden = false;
+    const steps = document.querySelectorAll('.ai-step');
+    steps.forEach(function (s) { s.className = 'ai-step'; });
+    const t = REDUCED ? 120 : 750;
+    steps.forEach(function (s, i) {
+      setTimeout(function () { if (i) steps[i - 1].className = 'ai-step is-done'; s.className = 'ai-step is-active'; }, i * t);
+    });
+    setTimeout(function () {
+      steps[steps.length - 1].className = 'ai-step is-done';
+      setTimeout(function () {
+        document.getElementById('check-step').hidden = true;
+        const res = document.getElementById('result-step');
+        res.hidden = false;
+        res.classList.remove('page-enter'); void res.offsetWidth; res.classList.add('page-enter');
+        setTimeout(function () { document.getElementById('conf-bar').style.width = '93%'; }, 60);
+        const r = OJ.requirements.find(function (x) { return x.id === sel.value; });
+        r.status = 'review'; r.ai = 'flagged'; r.note = 'AI flag: signature field not found';
+        renderTable();
+        document.getElementById('r-' + sel.value).animate([{ background: 'var(--peach-30)' }, { background: 'transparent' }], { duration: 1800 });
+        toast('Uploaded. Your coordinator has it now.', 'upload');
+      }, REDUCED ? 50 : 400);
+    }, steps.length * t);
+  }
+
+  document.getElementById('again').addEventListener('click', function () {
+    document.getElementById('result-step').hidden = true;
+    document.getElementById('upload-step').hidden = false;
+    document.getElementById('conf-bar').style.width = '0';
+    file.value = '';
+  });
+</script>
+</body>
+</html>

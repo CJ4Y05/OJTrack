@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard · Host Supervisor · OJTrack</title>
+  <meta name="description" content="Host supervisor dashboard: trainees, their hours and entries waiting for confirmation.">
+  <meta name="theme-color" content="#1C352D">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C352D'/%3E%3Cpath d='M16 6a10 10 0 1 1-10 10' fill='none' stroke='%23A6B28B' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M11 16.5l3.5 3.5 6.5-7' fill='none' stroke='%23F9F6F3' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/tokens.css">
+  <link rel="stylesheet" href="../../css/app.css">
+</head>
+<body data-role="supervisor" data-page="dashboard" data-title="Dashboard">
+<a class="skip-link" href="#content">Skip to content</a>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <main class="content page-enter" id="content">
+
+      <section class="card hero-card" aria-labelledby="hello">
+        <div class="big-ring">
+          <svg class="ring" viewBox="0 0 120 120" data-ring="100" aria-hidden="true">
+            <circle class="ring-track" cx="60" cy="60" r="52"/>
+            <circle class="ring-fill" cx="60" cy="60" r="52" style="stroke:var(--peach)"/>
+          </svg>
+          <div class="big-ring-label"><b class="num" data-count="6">0</b><small>entries waiting</small></div>
+        </div>
+        <div>
+          <h2 id="hello">Good morning, Engr. Dalisay.</h2>
+          <p>Six log entries from three trainees are waiting for you. Confirming them takes about a minute, and the hours count toward each student's total right away.</p>
+          <div class="actions">
+            <a class="btn btn--sage" href="confirm.html"><i data-icon="checkCircle"></i>Confirm hours</a>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid g-4" data-stagger>
+        <div class="card stat"><span class="stat-icon"><i data-icon="users"></i></span><small>Trainees</small><b class="num"><span data-count="4">0</span></b><span class="hint">Riverbend Digital Office</span></div>
+        <div class="card stat"><span class="stat-icon stat-icon--peach"><i data-icon="clock"></i></span><small>Waiting for you</small><b class="num"><span data-count="45.5">0</span><small>hrs</small></b><span class="hint">6 entries</span></div>
+        <div class="card stat"><span class="stat-icon stat-icon--forest"><i data-icon="checkCircle"></i></span><small>Confirmed this month</small><b class="num"><span data-count="214">0</span><small>hrs</small></b><span class="trend">All 4 trainees</span></div>
+        <div class="card stat"><span class="stat-icon stat-icon--clay"><i data-icon="return"></i></span><small>Returned</small><b class="num"><span data-count="1">0</span></b><span class="hint">Waiting for a fix</span></div>
+      </div>
+
+      <div class="grid g-main">
+        <section class="card">
+          <div class="card-head"><div><h3>Your trainees</h3><p>Confirmed hours toward 486</p></div></div>
+          <div class="list" id="trainees"></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><div><h3>Waiting for confirmation</h3><p>Newest first</p></div><a class="link" href="confirm.html">Open all</a></div>
+          <div class="list" id="pending"></div>
+        </section>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="../../js/icons.js"></script>
+<script src="../../js/data.js"></script>
+<script src="../../js/motion.js"></script>
+<script src="../../js/app.js"></script>
+<script>
+  document.getElementById('trainees').innerHTML = OJ.trainees.map(function (t) {
+    const pct = Math.round(t.hrs / OJ.program.requiredHours * 100);
+    return '<div class="list-item"><span class="avatar avatar--sm avatar--sage">' + t.initials + '</span>' +
+      '<div class="list-main"><b>' + t.name + '</b><div class="bar bar--sage" style="margin-top:8px"><span data-bar="' + pct + '"></span></div></div>' +
+      '<div style="text-align:right;min-width:86px"><b class="num">' + t.hrs + ' h</b><small style="display:block;color:var(--muted);font-size:var(--fs-xs)">' + (t.pending ? t.pending + ' waiting' : 'Up to date') + '</small></div></div>';
+  }).join('');
+  document.getElementById('pending').innerHTML = OJ.pendingLogs.slice(0, 4).map(function (l) {
+    return '<div class="list-item"><span class="li-icon"><i data-icon="clock"></i></span><div class="list-main"><b>' + l.student + ' · ' + l.hrs + ' h</b><small>' + l.date + ' · ' + l.task + '</small></div></div>';
+  }).join('');
+</script>
+</body>
+</html>

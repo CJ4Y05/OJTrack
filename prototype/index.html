@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en" data-type="software">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OJTrack · OJT hours and requirements tracking for CBIT students</title>
+  <meta name="description" content="OJTrack tracks OJT hours and requirements for CBIT students. Supervisors confirm hours, an AI pre-check flags uploaded documents, and the OJT coordinator makes the final decision.">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="software">
+  <meta name="theme-color" content="#1C352D">
+  <meta property="og:title" content="OJTrack · OJT hours and requirements in one place">
+  <meta property="og:description" content="Log hours, submit requirements and see their status. The coordinator makes every final decision.">
+  <meta property="og:image" content="img/student.jpg">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C352D'/%3E%3Cpath d='M16 6a10 10 0 1 1-10 10' fill='none' stroke='%23A6B28B' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M11 16.5l3.5 3.5 6.5-7' fill='none' stroke='%23F9F6F3' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/landing.css">
+</head>
+<body>
+<!-- OJTrack landing page. Kind: software (web app for a school). Palette: the group's own four colours.
+     Hero: copy + live app frame. Moment: the AI pre-check scan in #review. No sign-up: Admin creates accounts. -->
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header" id="top">
+  <div class="wrap header-row">
+    <a class="logo" href="#top" data-no-leave aria-label="OJTrack home">
+      <svg class="logo-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="8" fill="#1C352D"/>
+        <path class="logo-arc" d="M16 6a10 10 0 1 1-10 10" fill="none" stroke="#A6B28B" stroke-width="3" stroke-linecap="round"/>
+        <path class="logo-check" d="M11 16.5l3.5 3.5 6.5-7" fill="none" stroke="#F9F6F3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>OJTrack</span>
+    </a>
+
+    <nav class="header-nav" aria-label="Page sections">
+      <a class="link" href="#how" data-no-leave>How it works</a>
+      <a class="link" href="#roles" data-no-leave>Roles</a>
+      <a class="link" href="#privacy" data-no-leave>Privacy</a>
+    </nav>
+
+    <button class="btn btn--sm login-toggle" type="button" aria-expanded="false" aria-controls="login-panel">
+      <i data-icon="lock"></i> Sign in
+    </button>
+
+    <div class="login-panel" id="login-panel">
+      <form class="login-form" id="login-form" novalidate>
+        <div class="field" id="f-user">
+          <label for="username">Username</label>
+          <input class="input" id="username" name="username" autocomplete="username" placeholder="e.g. student">
+          <p class="field-error" id="username-error" aria-live="polite"></p>
+        </div>
+        <div class="field" id="f-pass">
+          <label for="password">Password</label>
+          <input class="input" id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••••">
+          <p class="field-error" id="password-error" aria-live="polite"></p>
+        </div>
+        <button class="btn login-submit" type="submit">Sign in <i data-icon="arrow"></i></button>
+      </form>
+      <p class="login-note"><i data-icon="info"></i> No sign-up. Your coordinator or admin creates your account.</p>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <!-- HERO -->
+  <section class="hero" data-enter>
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">For CBIT interns, host supervisors and coordinators</p>
+        <h1>OJT hours and requirements, tracked in one place.</h1>
+        <p class="lede">Log your 486 hours, upload six requirements and see where each one stands. An AI pre-check reads every upload and flags what looks wrong. Your coordinator makes the final decision.</p>
+        <div class="demo">
+          <p class="demo-label">Open a demo account</p>
+          <div class="demo-chips">
+            <button class="chip" type="button" data-demo="student"><i data-icon="user"></i>Student</button>
+            <button class="chip" type="button" data-demo="supervisor"><i data-icon="building"></i>Supervisor</button>
+            <button class="chip" type="button" data-demo="coordinator"><i data-icon="checkCircle"></i>Coordinator</button>
+            <button class="chip" type="button" data-demo="admin"><i data-icon="settings"></i>Admin</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- live HTML preview of the student dashboard -->
+      <div class="app-frame" aria-label="Preview of the student dashboard" role="img">
+        <div class="af-bar"><span></span><span></span><span></span><p>ojtrack / student / dashboard</p></div>
+        <div class="af-body">
+          <div class="af-side">
+            <div class="af-logo"></div>
+            <span class="on"></span><span></span><span></span><span></span>
+            <div class="af-side-card">
+              <b class="num">174</b><small>hours left</small>
+            </div>
+          </div>
+          <div class="af-main">
+            <div class="af-head">
+              <div><small>Good morning,</small><b>Andrea</b></div>
+              <span class="badge badge--flag">1 flagged</span>
+            </div>
+            <div class="af-row">
+              <div class="af-card af-ring">
+                <svg class="ring" viewBox="0 0 120 120" data-ring="64">
+                  <circle class="ring-track" cx="60" cy="60" r="52"/>
+                  <circle class="ring-fill" cx="60" cy="60" r="52"/>
+                </svg>
+                <div class="af-ring-label"><b class="num" data-count="312">0</b><small>of 486 hrs</small></div>
+              </div>
+              <div class="af-card af-week">
+                <small>This week</small>
+                <div class="af-bars">
+                  <i style="--h:100%"></i><i style="--h:100%"></i><i style="--h:94%"></i><i style="--h:100%"></i><i style="--h:75%"></i><i style="--h:6%"></i>
+                </div>
+                <div class="af-days"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+              </div>
+            </div>
+            <div class="af-card af-list">
+              <div class="af-item"><span>Memorandum of Agreement</span><span class="badge badge--ok">Approved</span></div>
+              <div class="af-item"><span>Medical Certificate</span><span class="badge badge--ok">Approved</span></div>
+              <div class="af-item"><span>Endorsement Letter</span><span class="badge badge--flag">Needs review</span></div>
+              <div class="af-item"><span>Monthly Report</span><span class="badge badge--wait">Due Dec 20</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW IT WORKS -->
+  <section class="section" id="how">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>From a logged day to a coordinator's decision</h2>
+        <p>Five steps, the same for every intern. The AI sits in step four and only leaves notes.</p>
+      </div>
+
+      <ol class="flow">
+        <li class="flow-step">
+          <span class="flow-icon"><i data-icon="clock"></i></span>
+          <b>Student logs hours</b>
+          <p>Date, time in and out, and what you worked on.</p>
+        </li>
+        <li class="flow-step">
+          <span class="flow-icon"><i data-icon="building"></i></span>
+          <b>Supervisor confirms</b>
+          <p>Your host supervisor confirms or returns each entry.</p>
+        </li>
+        <li class="flow-step">
+          <span class="flow-icon"><i data-icon="upload"></i></span>
+          <b>Student uploads</b>
+          <p>A scan or photo of a typed or printed requirement.</p>
+        </li>
+        <li class="flow-step flow-step--ai">
+          <span class="flow-icon"><i data-icon="scan"></i></span>
+          <b>AI pre-check</b>
+          <p>Reads the document and flags anything missing.</p>
+        </li>
+        <li class="flow-step">
+          <span class="flow-icon"><i data-icon="checkCircle"></i></span>
+          <b>Coordinator decides</b>
+          <p>Approves, rejects or asks for a new upload.</p>
+        </li>
+        <span class="flow-line" aria-hidden="true"><span class="flow-pulse"></span></span>
+      </ol>
+
+      <div class="pipeline">
+        <div class="pipeline-head">
+          <span class="pipeline-tag"><i data-icon="sparkle"></i> Inside the AI pre-check</span>
+          <p><strong>It never approves or rejects.</strong> It only flags, and the coordinator sees why.</p>
+        </div>
+        <div class="lanes">
+          <div class="lane"><span>1</span><b>Clean the image</b><small>OpenCV</small></div>
+          <div class="lane"><span>2</span><b>Read the text</b><small>Tesseract OCR</small></div>
+          <div class="lane"><span>3</span><b>Name the document type</b><small>scikit-learn classifier</small></div>
+          <div class="lane"><span>4</span><b>Check required items</b><small>Name, date, signature field</small></div>
+        </div>
+        <div class="outcomes">
+          <span class="badge badge--ok">Passed checks</span>
+          <span class="badge badge--flag">Needs review</span>
+          <span class="badge badge--bad">Unreadable</span>
+          <span class="badge badge--other">Other</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ROLES -->
+  <section class="section section--surface" id="roles">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Four dashboards, one for each role</h2>
+        <p>Each person sees only what their job needs, and nothing else.</p>
+      </div>
+      <div class="role-grid">
+        <a class="role-card" href="#" data-demo="student" data-no-leave>
+          <div class="role-photo"><img src="img/student.jpg" alt="Three students working on laptops at a shared table" loading="lazy" width="1200" height="800"></div>
+          <div class="role-body">
+            <span class="role-tag">Student</span>
+            <h3>Hours, uploads and every status at a glance</h3>
+            <ul><li>Progress ring toward the required hours</li><li>Requirement checklist with due dates</li><li>Why a document was flagged, in plain words</li></ul>
+          </div>
+        </a>
+        <a class="role-card" href="#" data-demo="supervisor" data-no-leave>
+          <div class="role-photo"><img src="img/supervisor.jpg" alt="A supervisor guiding an intern at a laptop in an office" loading="lazy" width="1200" height="800"></div>
+          <div class="role-body">
+            <span class="role-tag">Host Supervisor</span>
+            <h3>Confirm a week of logs in one pass</h3>
+            <ul><li>Pending entries grouped by trainee</li><li>Confirm or return with a short note</li><li>Totals for every assigned intern</li></ul>
+          </div>
+        </a>
+        <a class="role-card" href="#" data-demo="coordinator" data-no-leave>
+          <div class="role-photo"><img src="img/coordinator.jpg" alt="Students and a teacher laughing around laptops in a library" loading="lazy" width="1200" height="800"></div>
+          <div class="role-body">
+            <span class="role-tag">OJT Coordinator</span>
+            <h3>A review queue sorted by what needs you</h3>
+            <ul><li>Flagged, unreadable and "Other" uploads first</li><li>The AI's notes beside the document</li><li>Approve, reject or ask for a new upload</li></ul>
+          </div>
+        </a>
+        <a class="role-card" href="#" data-demo="admin" data-no-leave>
+          <div class="role-photo"><img src="img/admin.jpg" alt="A team planning on a wall of sticky notes" loading="lazy" width="1200" height="800"></div>
+          <div class="role-body">
+            <span class="role-tag">Admin</span>
+            <h3>Accounts, hours and deadlines in one settings page</h3>
+            <ul><li>Create accounts for every role</li><li>Set required hours per program</li><li>Add requirements and their deadlines</li></ul>
+          </div>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- REVIEW (the dealt moment: the scan runs once when the section comes into view) -->
+  <section class="section" id="review">
+    <div class="wrap review-grid">
+      <div class="review-copy">
+        <h2>The coordinator decides, with the AI's notes beside the document</h2>
+        <p>Every upload gets one AI check and then one coordinator review. If the scan is blurry, the AI says "Unreadable" instead of guessing. If the file isn't a requirement at all, it says "Other".</p>
+        <ul class="ticks">
+          <li><i data-icon="check"></i>Typed or printed English documents</li>
+          <li><i data-icon="check"></i>Checks for name, date and signature field</li>
+          <li><i data-icon="check"></i>Accuracy measured against the coordinator's own calls</li>
+        </ul>
+      </div>
+
+      <div class="review-card" id="scan-demo">
+        <div class="rc-doc">
+          <div class="rc-paper">
+            <b>ENDORSEMENT LETTER</b>
+            <i style="width:70%"></i><i style="width:92%"></i><i style="width:85%"></i><i style="width:60%"></i>
+            <span class="rc-hl rc-hl--name">Andrea Villanueva</span>
+            <i style="width:88%"></i><i style="width:74%"></i>
+            <span class="rc-hl rc-hl--date">December 11, 2026</span>
+            <div class="rc-sign"></div>
+          </div>
+          <span class="rc-scan" aria-hidden="true"></span>
+        </div>
+        <div class="rc-result">
+          <div class="rc-top">
+            <small>AI pre-check</small>
+            <span class="badge badge--flag rc-flag">Needs review</span>
+          </div>
+          <p class="rc-type">Endorsement Letter <span class="num">91%</span></p>
+          <ul class="rc-checks">
+            <li data-ok="1"><span class="rc-dot"></span>Student name found</li>
+            <li data-ok="1"><span class="rc-dot"></span>Date found</li>
+            <li data-ok="0"><span class="rc-dot"></span>Signature field not found</li>
+          </ul>
+          <p class="rc-who"><i data-icon="user"></i> Coordinator's decision</p>
+          <div class="rc-actions">
+            <span class="btn btn--sm btn--sage">Approve</span>
+            <span class="btn btn--sm btn--ghost">Ask for new upload</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRIVACY -->
+  <section class="section section--dark" id="privacy">
+    <div class="wrap">
+      <div class="section-head">
+        <h2>Student data stays with the people who need it</h2>
+        <p>Built to follow the Data Privacy Act of 2012 (RA 10173).</p>
+      </div>
+      <div class="privacy-grid">
+        <div class="privacy-item">
+          <span class="privacy-icon"><i data-icon="lock"></i></span>
+          <h3>Role-based access</h3>
+          <p>A supervisor sees only their own trainees. A student sees only their own records.</p>
+        </div>
+        <div class="privacy-item">
+          <span class="privacy-icon"><i data-icon="shield"></i></span>
+          <h3>Essential data only</h3>
+          <p>Name, program, host office, hours and requirements. No GPS, no biometrics.</p>
+        </div>
+        <div class="privacy-item">
+          <span class="privacy-icon"><i data-icon="eye"></i></span>
+          <h3>Every decision has a name</h3>
+          <p>Each confirmation and review records who made it and when.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CLOSE -->
+  <section class="close">
+    <svg class="close-mark" viewBox="0 0 120 120" aria-hidden="true">
+      <circle cx="60" cy="60" r="44" fill="none" stroke="#1C352D" stroke-opacity=".08" stroke-width="12"/>
+      <path class="cm-arc" d="M60 16a44 44 0 1 1-44 44" fill="none" stroke="#1C352D" stroke-width="12" stroke-linecap="round"/>
+      <path class="cm-check" d="M40 62l14 14 28-30" fill="none" stroke="#A6B28B" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <div class="wrap close-inner">
+      <h2>Your account is already waiting.</h2>
+      <p>Your OJT coordinator or admin set it up. Sign in with the username they gave you.</p>
+      <button class="btn btn--light" type="button" data-focus-login>Sign in to OJTrack <i data-icon="arrow"></i></button>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-row">
+    <div>
+      <b>OJTrack</b>
+      <p>College of Business and Information Technology · Saint Joseph Institute of Technology, Butuan City</p>
+    </div>
+    <p class="footer-small">Capstone prototype by Culpa, Pamplona, Sinajon and Tener. Stand-in photographs from Unsplash.</p>
+  </div>
+</footer>
+
+<!-- loading pop-up shown after sign-in -->
+<div class="loader" id="loader" role="dialog" aria-modal="true" aria-labelledby="loader-title" hidden>
+  <div class="loader-card">
+    <svg class="loader-mark" viewBox="0 0 64 64" aria-hidden="true">
+      <rect width="64" height="64" rx="16" fill="#1C352D"/>
+      <circle class="lm-track" cx="32" cy="32" r="19" fill="none" stroke="#2a4a3f" stroke-width="5"/>
+      <path class="lm-arc" d="M32 13a19 19 0 1 1-19 19" fill="none" stroke="#A6B28B" stroke-width="5" stroke-linecap="round"/>
+      <path class="lm-check" d="M23 33l6.5 6.5L42 26" fill="none" stroke="#F9F6F3" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h2 id="loader-title">Signing you in</h2>
+    <p class="loader-sub" id="loader-sub">Student · Andrea Villanueva</p>
+    <ol class="loader-steps" id="loader-steps">
+      <li>Checking your account</li>
+      <li>Loading your role</li>
+      <li>Preparing your dashboard</li>
+    </ol>
+    <div class="loader-bar"><span id="loader-fill"></span></div>
+  </div>
+</div>
+
+<script src="js/icons.js"></script>
+<script src="js/data.js"></script>
+<script src="js/motion.js"></script>
+<script src="js/login.js"></script>
+</body>
+</html>

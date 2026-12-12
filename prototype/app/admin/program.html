@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Program settings · Admin · OJTrack</title>
+  <meta name="description" content="Set required OJT hours, the requirement list and deadlines for each program.">
+  <meta name="theme-color" content="#1C352D">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C352D'/%3E%3Cpath d='M16 6a10 10 0 1 1-10 10' fill='none' stroke='%23A6B28B' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M11 16.5l3.5 3.5 6.5-7' fill='none' stroke='%23F9F6F3' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/tokens.css">
+  <link rel="stylesheet" href="../../css/app.css">
+</head>
+<body data-role="admin" data-page="program" data-title="Program settings">
+<a class="skip-link" href="#content">Skip to content</a>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <main class="content page-enter" id="content">
+
+      <div class="page-head">
+        <div><h2>Program settings</h2><p>BS Information Technology · 2nd Semester, AY 2026-2027</p></div>
+        <div class="actions"><button class="btn" type="button" id="save"><i data-icon="check"></i>Save changes</button></div>
+      </div>
+
+      <div class="grid g-main">
+        <section class="card" aria-labelledby="p-title">
+          <div class="card-head"><div><h3 id="p-title">Hours and dates</h3><p>Every student in this program sees these numbers</p></div></div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="req-hrs">Required OJT hours</label>
+              <input class="input num" id="req-hrs" type="number" min="1" value="486">
+              <p class="field-error" id="req-hrs-error"></p>
+            </div>
+            <div class="field">
+              <label for="lunch">Lunch break deducted</label>
+              <select class="select" id="lunch"><option>1 hour</option><option>30 minutes</option><option>None</option></select>
+            </div>
+            <div class="field">
+              <label for="start">OJT starts</label>
+              <input class="input" id="start" type="date" value="2026-11-03">
+            </div>
+            <div class="field">
+              <label for="end">OJT ends</label>
+              <input class="input" id="end" type="date" value="2027-04-30">
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><div><h3>At this setting</h3><p>Updates as you type</p></div></div>
+          <div class="metric-row" style="grid-template-columns:repeat(2,1fr)">
+            <div class="metric"><b class="num" id="m-days">61</b><small>8-hour days needed</small></div>
+            <div class="metric"><b class="num" id="m-weeks">12.2</b><small>weeks at 5 days</small></div>
+          </div>
+          <div class="callout" style="margin-top:16px"><i data-icon="info"></i><div>Changing required hours updates every student's progress ring the next time they sign in.</div></div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <div><h3>Requirements and deadlines</h3><p>The AI classifier is trained on these types, plus "Other"</p></div>
+          <button class="btn btn--ghost btn--sm" type="button" id="add"><i data-icon="plus"></i>Add requirement</button>
+        </div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Requirement</th><th>Deadline</th><th>AI checks for</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<script src="../../js/icons.js"></script>
+<script src="../../js/data.js"></script>
+<script src="../../js/motion.js"></script>
+<script src="../../js/app.js"></script>
+<script>
+  const rows = [
+    ['Memorandum of Agreement', '2026-11-10', 'Name, date, signature field'],
+    ['Parent Waiver', '2026-11-10', 'Name, date, signature field'],
+    ['Medical Certificate', '2026-11-14', 'Name, date, clinic name'],
+    ['Endorsement Letter', '2026-12-18', 'Name, date, signature field'],
+    ['Monthly Accomplishment Report', '2026-12-20', 'Name, month, signature field'],
+    ['Supervisor Evaluation Form', '2027-04-25', 'Name, date, signature field']
+  ];
+  let n = 0;
+  function rowHtml(r) {
+    n++;
+    return '<tr><td><label class="sr-only" for="rq' + n + '">Requirement name</label><input class="input" id="rq' + n + '" value="' + r[0] + '" style="min-width:220px"></td>' +
+      '<td><label class="sr-only" for="dl' + n + '">Deadline</label><input class="input" id="dl' + n + '" type="date" value="' + r[1] + '" style="min-width:150px"></td>' +
+      '<td class="task">' + r[2] + '</td>' +
+      '<td><div class="row-actions"><button class="icon-btn js-del" type="button" aria-label="Remove ' + (r[0] || 'requirement') + '">' + icon('trash') + '</button></div></td></tr>';
+  }
+  const tbody = document.getElementById('rows');
+  tbody.innerHTML = rows.map(rowHtml).join('');
+
+  document.getElementById('add').addEventListener('click', function () {
+    tbody.insertAdjacentHTML('beforeend', rowHtml(['', '', 'Name, date, signature field']));
+    const tr = tbody.lastElementChild;
+    tr.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 360, easing: 'ease-out' });
+    tr.querySelector('input').focus();
+  });
+  tbody.addEventListener('click', function (e) {
+    const b = e.target.closest('.js-del'); if (!b) return;
+    const tr = b.closest('tr');
+    tr.classList.add('is-leaving');
+    setTimeout(function () { tr.remove(); }, REDUCED ? 0 : 420);
+    toast('Requirement removed. Save to keep the change.', 'trash');
+  });
+
+  const hrs = document.getElementById('req-hrs');
+  hrs.addEventListener('input', function () {
+    const v = +hrs.value || 0;
+    document.getElementById('m-days').textContent = Math.ceil(v / 8);
+    document.getElementById('m-weeks').textContent = (v / 40).toFixed(1);
+  });
+  document.getElementById('save').addEventListener('click', function () {
+    const ok = +hrs.value > 0;
+    document.getElementById('req-hrs-error').textContent = ok ? '' : 'Required hours must be more than 0.';
+    hrs.closest('.field').classList.toggle('is-invalid', !ok);
+    if (ok) toast('Program settings saved.');
+  });
+</script>
+</body>
+</html>

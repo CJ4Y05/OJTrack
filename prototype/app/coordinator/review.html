@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review queue · OJT Coordinator · OJTrack</title>
+  <meta name="description" content="Uploaded requirements waiting for the coordinator's decision, with the AI pre-check result for each.">
+  <meta name="theme-color" content="#1C352D">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C352D'/%3E%3Cpath d='M16 6a10 10 0 1 1-10 10' fill='none' stroke='%23A6B28B' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M11 16.5l3.5 3.5 6.5-7' fill='none' stroke='%23F9F6F3' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/tokens.css">
+  <link rel="stylesheet" href="../../css/app.css">
+</head>
+<body data-role="coordinator" data-page="review" data-title="Review queue">
+<a class="skip-link" href="#content">Skip to content</a>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <main class="content page-enter" id="content">
+
+      <div class="page-head">
+        <div><h2>Review queue</h2><p>Every upload waits here for your decision. The AI flag only tells you where to look first.</p></div>
+        <div class="actions"><button class="btn btn--ghost" type="button" id="export"><i data-icon="download"></i>Export list</button></div>
+      </div>
+
+      <div class="filters" role="group" aria-label="Filter by AI flag" id="filters"></div>
+
+      <section class="card">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Upload</th><th>Student</th><th>Submitted as</th><th>AI thinks it is</th><th>AI flag</th><th>Why</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="grid g-2">
+        <div class="callout callout--peach"><i data-icon="alert"></i><div><b>Unreadable</b> means the scan was too blurry for OCR. Ask the student for a clearer copy instead of guessing.</div></div>
+        <div class="callout"><i data-icon="info"></i><div><b>Other</b> means the file doesn't look like any requirement type, such as a class schedule uploaded by mistake.</div></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<script src="../../js/icons.js"></script>
+<script src="../../js/data.js"></script>
+<script src="../../js/motion.js"></script>
+<script src="../../js/app.js"></script>
+<script>
+  const q = OJ.queue;
+  const filters = [['all', 'All'], ['flagged', 'Needs review'], ['unreadable', 'Unreadable'], ['other', 'Other'], ['passed', 'Passed checks']];
+  document.getElementById('filters').innerHTML = filters.map(function (f, i) {
+    const n = f[0] === 'all' ? q.length : q.filter(function (x) { return x.flag === f[0]; }).length;
+    return '<button class="filter" type="button" aria-pressed="' + (i === 0) + '" data-f="' + f[0] + '">' + f[1] + '<span class="n">' + n + '</span></button>';
+  }).join('');
+
+  function render(f) {
+    const rows = document.getElementById('rows');
+    rows.innerHTML = q.filter(function (x) { return f === 'all' || x.flag === f; }).map(function (x) {
+      return '<tr><td class="num"><b>' + x.id + '</b><small style="display:block;color:var(--muted);font-size:var(--fs-xs)">' + x.uploaded + '</small></td>' +
+        '<td style="white-space:nowrap">' + x.student + '</td><td>' + x.doc + '</td>' +
+        '<td>' + x.detected + (x.conf ? ' <span class="hint num">' + Math.round(x.conf * 100) + '%</span>' : '') + '</td>' +
+        '<td>' + badge(FLAG, x.flag) + '</td><td class="task">' + x.reason + '</td>' +
+        '<td><a class="btn btn--sm" href="review-detail.html">Review</a></td></tr>';
+    }).join('');
+    Array.from(rows.children).forEach(function (tr, i) {
+      if (!REDUCED) tr.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: i * 40, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
+    });
+  }
+  render('all');
+  document.getElementById('filters').addEventListener('click', function (e) {
+    const b = e.target.closest('.filter'); if (!b) return;
+    document.querySelectorAll('.filter').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+    b.setAttribute('aria-pressed', 'true');
+    render(b.dataset.f);
+  });
+  document.getElementById('export').addEventListener('click', function () { toast('In the real system this downloads a CSV of the queue.', 'download'); });
+</script>
+</body>
+</html>

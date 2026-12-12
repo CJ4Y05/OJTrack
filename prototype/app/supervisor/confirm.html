@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Confirm hours · Host Supervisor · OJTrack</title>
+  <meta name="description" content="Confirm or return the hours your trainees logged.">
+  <meta name="theme-color" content="#1C352D">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C352D'/%3E%3Cpath d='M16 6a10 10 0 1 1-10 10' fill='none' stroke='%23A6B28B' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M11 16.5l3.5 3.5 6.5-7' fill='none' stroke='%23F9F6F3' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../css/tokens.css">
+  <link rel="stylesheet" href="../../css/app.css">
+</head>
+<body data-role="supervisor" data-page="confirm" data-title="Confirm hours">
+<a class="skip-link" href="#content">Skip to content</a>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <main class="content page-enter" id="content">
+
+      <div class="page-head">
+        <div><h2>Confirm hours</h2><p id="summary">6 entries waiting · 45.5 hours</p></div>
+        <div class="actions">
+          <button class="btn" type="button" id="confirm-selected" disabled><i data-icon="check"></i>Confirm selected</button>
+        </div>
+      </div>
+
+      <section class="card">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th style="width:40px"><label class="sr-only" for="all">Select all</label><input class="check" type="checkbox" id="all"></th>
+                <th>Trainee</th><th>Date</th><th>Hours</th><th>Task</th><th style="text-align:right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <div id="empty" hidden style="text-align:center;padding:40px 0">
+          <span class="stat-icon" style="margin:0 auto 12px;width:56px;height:56px"><i data-icon="checkCircle"></i></span>
+          <h3>All caught up</h3>
+          <p class="hint" style="margin-top:6px">New entries show up here as your trainees log them.</p>
+        </div>
+      </section>
+
+      <div class="callout">
+        <i data-icon="info"></i>
+        <div>Confirm only the days the trainee actually worked with you. If something is off, return the entry with a short note and the student can fix it.</div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- return-with-note modal -->
+<div class="modal" id="return-modal" role="dialog" aria-modal="true" aria-labelledby="rm-title" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <div><h2 id="rm-title">Return this entry</h2><p class="hint" id="rm-sub" style="margin-top:6px"></p></div>
+      <button class="icon-btn" type="button" data-close aria-label="Close"><i data-icon="x"></i></button>
+    </div>
+    <div class="field">
+      <label for="rm-note">Note to the student</label>
+      <textarea class="textarea" id="rm-note" placeholder="e.g. Time out looks wrong, you left at 3:00 PM that day."></textarea>
+      <p class="field-error" id="rm-note-error"></p>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn--ghost" type="button" data-close>Cancel</button>
+      <button class="btn btn--danger" type="button" id="rm-send"><i data-icon="return"></i>Return entry</button>
+    </div>
+  </div>
+</div>
+
+<script src="../../js/icons.js"></script>
+<script src="../../js/data.js"></script>
+<script src="../../js/motion.js"></script>
+<script src="../../js/app.js"></script>
+<script>
+  let logs = OJ.pendingLogs.slice();
+  let returning = null;
+  const tbody = document.getElementById('rows');
+
+  function initials(n) { return n.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2); }
+  function render() {
+    tbody.innerHTML = logs.map(function (l) {
+      return '<tr data-id="' + l.id + '">' +
+        '<td><label class="sr-only" for="c' + l.id + '">Select entry ' + l.id + '</label><input class="check row-check" type="checkbox" id="c' + l.id + '"></td>' +
+        '<td><span class="who"><span class="avatar avatar--sm avatar--sage">' + initials(l.student) + '</span>' + l.student + '</span></td>' +
+        '<td class="num">' + l.date + '</td><td class="num"><b>' + l.hrs + '</b></td><td class="task">' + l.task + '</td>' +
+        '<td><div class="row-actions">' +
+          '<button class="btn btn--sm btn--sage js-ok" type="button"><i data-icon="check"></i>Confirm</button>' +
+          '<button class="btn btn--sm btn--ghost js-return" type="button"><i data-icon="return"></i>Return</button>' +
+        '</div></td></tr>';
+    }).join('');
+    paintIcons(tbody);
+    update();
+  }
+  function update() {
+    const total = logs.reduce(function (s, l) { return s + l.hrs; }, 0);
+    document.getElementById('summary').textContent = logs.length + ' entries waiting · ' + total + ' hours';
+    const n = tbody.querySelectorAll('.row-check:checked').length;
+    const btn = document.getElementById('confirm-selected');
+    btn.disabled = n === 0;
+    btn.lastChild.textContent = n ? 'Confirm ' + n + ' selected' : 'Confirm selected';
+    document.getElementById('all').checked = logs.length && n === logs.length;
+    document.getElementById('empty').hidden = logs.length > 0;
+    document.querySelector('.table-wrap').hidden = logs.length === 0;
+    const badge = document.querySelector('.sb-link.is-active .sb-count');
+    if (badge) { badge.textContent = logs.length; badge.hidden = logs.length === 0; }
+  }
+  function removeRows(ids, message, iconName) {
+    ids.forEach(function (id) { const tr = tbody.querySelector('tr[data-id="' + id + '"]'); if (tr) tr.classList.add('is-leaving'); });
+    setTimeout(function () {
+      logs = logs.filter(function (l) { return ids.indexOf(l.id) === -1; });
+      render();
+    }, REDUCED ? 0 : 420);
+    toast(message, iconName);
+  }
+
+  tbody.addEventListener('change', update);
+  document.getElementById('all').addEventListener('change', function (e) {
+    tbody.querySelectorAll('.row-check').forEach(function (c) { c.checked = e.target.checked; });
+    update();
+  });
+  tbody.addEventListener('click', function (e) {
+    const tr = e.target.closest('tr'); if (!tr) return;
+    const id = +tr.dataset.id;
+    const log = logs.find(function (l) { return l.id === id; });
+    if (e.target.closest('.js-ok')) removeRows([id], log.hrs + ' hours confirmed for ' + log.student + '.');
+    if (e.target.closest('.js-return')) {
+      returning = log;
+      document.getElementById('rm-sub').textContent = log.student + ' · ' + log.date + ' · ' + log.hrs + ' hours';
+      document.getElementById('rm-note').value = '';
+      document.getElementById('rm-note-error').textContent = '';
+      openModal('return-modal');
+    }
+  });
+  document.getElementById('confirm-selected').addEventListener('click', function () {
+    const ids = Array.from(tbody.querySelectorAll('.row-check:checked')).map(function (c) { return +c.closest('tr').dataset.id; });
+    const hrs = logs.filter(function (l) { return ids.indexOf(l.id) > -1; }).reduce(function (s, l) { return s + l.hrs; }, 0);
+    removeRows(ids, ids.length + ' entries confirmed · ' + hrs + ' hours.');
+  });
+  document.getElementById('rm-send').addEventListener('click', function () {
+    const note = document.getElementById('rm-note').value.trim();
+    if (!note) {
+      document.getElementById('rm-note-error').textContent = 'Tell the student what to fix.';
+      document.getElementById('rm-note').closest('.field').classList.add('is-invalid');
+      return;
+    }
+    closeModal(document.getElementById('return-modal'));
+    removeRows([returning.id], 'Entry returned to ' + returning.student + '.', 'return');
+  });
+
+  render();
+</script>
+</body>
+</html>
