@@ -27,13 +27,15 @@ const OJ = {
     ]
   },
 
+  // Hours_Log: time in and time out come from the live photo, never typed.
+  // The photos themselves are only shown to the host supervisor.
   hoursLog: [
-    { date: 'Dec 11, 2026', in: '8:00 AM', out: '5:00 PM', hrs: 8, task: 'Encoded inventory records into the new asset tracker', status: 'pending' },
-    { date: 'Dec 10, 2026', in: '8:00 AM', out: '5:00 PM', hrs: 8, task: 'Helped set up 12 workstations for the records unit', status: 'pending' },
-    { date: 'Dec 9, 2026',  in: '8:00 AM', out: '4:30 PM', hrs: 7.5, task: 'Network cable testing, 2nd floor', status: 'confirmed' },
-    { date: 'Dec 8, 2026',  in: '8:00 AM', out: '5:00 PM', hrs: 8, task: 'Updated the office website announcements page', status: 'confirmed' },
-    { date: 'Dec 5, 2026',  in: '9:00 AM', out: '4:00 PM', hrs: 6, task: 'Backed up shared drive and wrote a restore guide', status: 'confirmed' },
-    { date: 'Dec 4, 2026',  in: '8:00 AM', out: '5:00 PM', hrs: 8, task: 'Printer driver installs and troubleshooting', status: 'returned' }
+    { date: 'Dec 11, 2026', in: '7:56 AM', out: '4:58 PM', hrs: 8, task: 'Encoded inventory records into the new asset tracker', status: 'pending' },
+    { date: 'Dec 10, 2026', in: '8:02 AM', out: '5:01 PM', hrs: 8, task: 'Helped set up 12 workstations for the records unit', status: 'pending' },
+    { date: 'Dec 9, 2026',  in: '8:04 AM', out: '4:36 PM', hrs: 7.5, task: 'Network cable testing, 2nd floor', status: 'confirmed' },
+    { date: 'Dec 8, 2026',  in: '7:58 AM', out: '5:00 PM', hrs: 8, task: 'Updated the office website announcements page', status: 'confirmed' },
+    { date: 'Dec 5, 2026',  in: '8:57 AM', out: '3:59 PM', hrs: 6, task: 'Backed up shared drive and wrote a restore guide', status: 'confirmed' },
+    { date: 'Dec 4, 2026',  in: '8:01 AM', out: '5:00 PM', hrs: 8, task: 'Printer driver installs and troubleshooting', status: 'returned' }
   ],
 
   // requirement types the classifier is trained on (plus "Other")
@@ -53,13 +55,14 @@ const OJ = {
     { name: 'Rhea Montero',      initials: 'RM', hrs: 264, pending: 1 }
   ],
 
+  // what the supervisor confirms: each entry has a time-in and a time-out photo
   pendingLogs: [
-    { id: 1, student: 'Andrea Villanueva', date: 'Dec 11', hrs: 8,   task: 'Encoded inventory records into the new asset tracker' },
-    { id: 2, student: 'Andrea Villanueva', date: 'Dec 10', hrs: 8,   task: 'Helped set up 12 workstations for the records unit' },
-    { id: 3, student: 'Joshua Ompad',      date: 'Dec 11', hrs: 8,   task: 'Helpdesk tickets and password resets' },
-    { id: 4, student: 'Joshua Ompad',      date: 'Dec 10', hrs: 7,   task: 'Wrote SQL report for monthly attendance' },
-    { id: 5, student: 'Joshua Ompad',      date: 'Dec 9',  hrs: 8,   task: 'Cleaned up duplicate customer records' },
-    { id: 6, student: 'Rhea Montero',      date: 'Dec 11', hrs: 6.5, task: 'Scanned and labelled archive folders' }
+    { id: 1, student: 'Andrea Villanueva', date: 'Dec 11', inAt: '2026-12-11T07:56:12', outAt: '2026-12-11T16:58:40', hrs: 8, task: 'Encoded inventory records into the new asset tracker' },
+    { id: 2, student: 'Andrea Villanueva', date: 'Dec 10', inAt: '2026-12-10T08:02:31', outAt: '2026-12-10T17:01:05', hrs: 8,   task: 'Helped set up 12 workstations for the records unit' },
+    { id: 3, student: 'Joshua Ompad',      date: 'Dec 11', inAt: '2026-12-11T08:00:47', outAt: '2026-12-11T17:02:19', hrs: 8,   task: 'Helpdesk tickets and password resets' },
+    { id: 4, student: 'Joshua Ompad',      date: 'Dec 10', inAt: '2026-12-10T08:31:08', outAt: '2026-12-10T16:33:52', hrs: 7,   task: 'Wrote SQL report for monthly attendance' },
+    { id: 5, student: 'Joshua Ompad',      date: 'Dec 9', inAt: '2026-12-09T07:59:20', outAt: '2026-12-09T17:00:14', hrs: 8,   task: 'Cleaned up duplicate customer records' },
+    { id: 6, student: 'Rhea Montero',      date: 'Dec 11', inAt: '2026-12-11T09:28:44', outAt: '2026-12-11T16:57:03', hrs: 6.5, task: 'Scanned and labelled archive folders' }
   ],
 
   // what the coordinator sees: every upload has one AI_Validation and waits for one Coord_Review

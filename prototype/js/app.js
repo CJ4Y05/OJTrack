@@ -253,7 +253,7 @@ document.addEventListener('keydown', function (e) {
   if (!m) return;
   if (e.key === 'Escape') { closeModal(m); return; }
   if (e.key === 'Tab') { // keep focus inside the modal
-    const items = m.querySelectorAll('a[href], button, input, select, textarea');
+    const items = Array.from(m.querySelectorAll('a[href], button, input, select, textarea')).filter(function (el) { return el.offsetParent !== null; });
     const first = items[0], last = items[items.length - 1];
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }

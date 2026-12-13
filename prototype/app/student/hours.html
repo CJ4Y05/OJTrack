@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Log hours · Student · OJTrack</title>
-  <meta name="description" content="Log OJT hours and see which entries your supervisor has confirmed.">
+  <meta name="description" content="Time in and time out with a live photo, then see which days your supervisor has confirmed.">
   <meta name="theme-color" content="#1C352D">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C352D'/%3E%3Cpath d='M16 6a10 10 0 1 1-10 10' fill='none' stroke='%23A6B28B' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M11 16.5l3.5 3.5 6.5-7' fill='none' stroke='%23F9F6F3' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -22,43 +22,54 @@
     <main class="content page-enter" id="content">
 
       <div class="page-head">
-        <div><h2>Log your hours</h2><p>One entry per day. Your host supervisor confirms each one before it counts.</p></div>
+        <div><h2>Log your hours</h2><p>Take a photo when you arrive and when you leave. The photo sets the time. Your host supervisor checks it before the hours count.</p></div>
       </div>
 
       <div class="grid g-main">
-        <section class="card" aria-labelledby="new-entry">
-          <div class="card-head"><div><h3 id="new-entry">New entry</h3><p>Hours are worked out from time in and time out, minus a 1-hour lunch break.</p></div></div>
-          <form class="form-grid" id="log-form" novalidate>
-            <div class="field">
-              <label for="date">Date</label>
-              <input class="input" id="date" type="date" value="2026-12-12">
-              <p class="field-error" id="date-error"></p>
+        <section class="card" aria-labelledby="today-title">
+          <div class="today-head">
+            <div>
+              <h3 id="today-title" class="sr-only">Today</h3>
+              <div class="today-clock num" id="clock" aria-live="off">--:--</div>
+              <p class="today-day" id="today-day"></p>
             </div>
-            <div class="field">
-              <label for="hrs">Hours</label>
-              <input class="input num" id="hrs" type="text" value="8.0" readonly aria-describedby="hrs-hint">
-              <p class="hint" id="hrs-hint">Calculated for you</p>
+            <span class="badge badge--wait" id="shift-badge">Not timed in</span>
+          </div>
+
+          <div class="shift">
+            <div class="shift-slot" id="slot-in">
+              <span class="stat-icon"><i data-icon="camera"></i></span>
+              <div><small>Time in</small><b class="num" id="in-time">Not yet</b><span id="in-note">Photo needed</span></div>
             </div>
-            <div class="field">
-              <label for="tin">Time in</label>
-              <input class="input" id="tin" type="time" value="08:00">
-              <p class="field-error" id="tin-error"></p>
+            <div class="shift-slot is-locked" id="slot-out">
+              <span class="stat-icon stat-icon--peach"><i data-icon="camera"></i></span>
+              <div><small>Time out</small><b class="num" id="out-time">Not yet</b><span id="out-note">Opens after time in</span></div>
             </div>
+          </div>
+
+          <div class="shift-actions" id="shift-actions">
+            <button class="btn" type="button" id="snap-in"><i data-icon="camera"></i>Time in with a photo</button>
+            <button class="btn" type="button" id="snap-out" hidden><i data-icon="camera"></i>Time out with a photo</button>
+          </div>
+
+          <form class="shift-finish" id="finish-form" novalidate hidden>
             <div class="field">
-              <label for="tout">Time out</label>
-              <input class="input" id="tout" type="time" value="17:00">
-              <p class="field-error" id="tout-error"></p>
-            </div>
-            <div class="field full">
-              <label for="task">What did you work on?</label>
+              <label for="task">What did you work on today?</label>
               <textarea class="textarea" id="task" placeholder="e.g. Set up three workstations for the records unit"></textarea>
               <p class="field-error" id="task-error"></p>
             </div>
-            <div class="full" style="display:flex;gap:10px;flex-wrap:wrap">
-              <button class="btn" type="submit"><i data-icon="check"></i>Submit for confirmation</button>
-              <button class="btn btn--ghost" type="reset">Clear</button>
+            <div style="display:flex;gap:10px;flex-wrap:wrap">
+              <button class="btn" type="submit"><i data-icon="check"></i>Send to supervisor</button>
+              <button class="btn btn--ghost" type="button" id="snap-out-again"><i data-icon="camera"></i>Retake time-out photo</button>
             </div>
           </form>
+
+          <div class="shift-done" id="shift-done" hidden>
+            <i data-icon="checkCircle"></i>
+            <div><b>Today is logged.</b> <span id="done-text"></span></div>
+          </div>
+
+          <p class="shift-note"><i data-icon="lock"></i>Only your host supervisor sees these photos. Times can't be typed and pictures can't be uploaded.</p>
         </section>
 
         <aside class="grid" style="align-content:start">
@@ -68,9 +79,17 @@
             <b class="num"><span data-count="174">0</span><small>of 486</small></b>
             <div class="bar bar--sage" style="margin-top:8px"><span data-bar="64"></span></div>
           </div>
+          <div class="card">
+            <div class="card-head"><div><h3>Before you take the photo</h3></div></div>
+            <ol class="steps">
+              <li><span>Be at your host office, inside, with your face in the oval.</span></li>
+              <li><span>Use good light. No cap, mask or sunglasses.</span></li>
+              <li><span>Hours are time out minus time in, less a 1-hour lunch on shifts over 5 hours.</span></li>
+            </ol>
+          </div>
           <div class="callout">
             <i data-icon="info"></i>
-            <div><b>Returned entries</b><br>If your supervisor returns an entry, fix it and submit it again. Returned hours don't count yet.</div>
+            <div><b>Returned entries</b><br>If your supervisor returns an entry, read the note and talk to them. Returned hours don't count yet.</div>
           </div>
         </aside>
       </div>
@@ -87,7 +106,7 @@
         </div>
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>Date</th><th>Time</th><th>Hours</th><th>Task</th><th>Status</th></tr></thead>
+            <thead><tr><th>Date</th><th><span class="th-ico"><i data-icon="camera"></i>Time in</span></th><th><span class="th-ico"><i data-icon="camera"></i>Time out</span></th><th>Hours</th><th>Task</th><th>Status</th></tr></thead>
             <tbody id="log-body"></tbody>
           </table>
         </div>
@@ -97,20 +116,61 @@
   </div>
 </div>
 
+<!-- camera window: live camera only, no file input -->
+<div class="modal" id="cam-modal" role="dialog" aria-modal="true" aria-labelledby="cam-title" data-state="starting" hidden>
+  <div class="modal-card modal-card--cam">
+    <div class="modal-head">
+      <div><h2 id="cam-title">Take your time-in photo</h2><p class="hint" style="margin-top:6px">Look at the camera. The time on the photo is the time we record.</p></div>
+      <button class="icon-btn" type="button" data-close aria-label="Close camera"><i data-icon="x"></i></button>
+    </div>
+    <div class="cam">
+      <video id="cam-video" playsinline muted></video>
+      <img id="cam-shot" alt="Your photo with the time stamp">
+      <div class="cam-guide" aria-hidden="true"></div>
+      <div class="cam-live" aria-hidden="true"><span id="cam-clock">--:--</span></div>
+      <div class="cam-flash" id="cam-flash" aria-hidden="true"></div>
+      <div class="cam-wait" role="status"><div class="spinner"></div><p>Starting the camera…</p></div>
+      <div class="cam-err" role="alert"><i data-icon="alert"></i><p id="cam-error-text"></p></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn--ghost" type="button" id="cam-retry"><i data-icon="return"></i>Try the camera again</button>
+      <button class="btn btn--ghost" type="button" id="cam-retake" hidden><i data-icon="return"></i>Retake</button>
+      <button class="btn" type="button" id="cam-take" hidden><i data-icon="camera"></i>Take photo</button>
+      <button class="btn" type="button" id="cam-use" hidden><i data-icon="check"></i>Use this photo</button>
+    </div>
+  </div>
+</div>
+
 <script src="../../js/icons.js"></script>
 <script src="../../js/data.js"></script>
 <script src="../../js/motion.js"></script>
 <script src="../../js/app.js"></script>
+<script src="../../js/photo.js"></script>
 <script>
-  const logs = OJ.hoursLog.slice();
+  const me = OJ.accounts.student;
+  const supervisor = OJ.accounts.supervisor.name.replace(/^Engr\. Marco /, 'Engr. ');
+  const $ = function (id) { return document.getElementById(id); };
+  const todayKey = function () { return new Date().toDateString(); };
+
+  // demo helper: open hours.html?reset to start today over
+  if (location.search.indexOf('reset') > -1) { localStorage.removeItem(SHIFT_KEY); localStorage.removeItem(SENT_KEY); }
+
+  /* ---------- log table ---------- */
+  // entries sent from this browser come first, then the sample entries
+  function sentRows() {
+    return readStore(SENT_KEY, []).filter(function (l) { return l.student === me.name; }).map(function (l) {
+      const d = new Date(l.inAt);
+      return { date: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), in: fmtTime(d), out: fmtTime(new Date(l.outAt)), hrs: l.hrs, task: l.task, status: l.status || 'pending' };
+    });
+  }
+  let logs = sentRows().concat(OJ.hoursLog);
   function row(l) {
-    return '<tr data-s="' + l.status + '"><td class="num" style="white-space:nowrap">' + l.date + '</td><td class="num" style="white-space:nowrap">' + l.in + ' – ' + l.out + '</td><td class="num"><b>' + l.hrs + '</b></td><td class="task">' + l.task + '</td><td>' + badge(STATUS, l.status) + '</td></tr>';
+    return '<tr data-s="' + l.status + '"><td class="num" style="white-space:nowrap">' + l.date + '</td><td class="num" style="white-space:nowrap">' + l.in + '</td><td class="num" style="white-space:nowrap">' + l.out + '</td><td class="num"><b>' + l.hrs + '</b></td><td class="task">' + l.task + '</td><td>' + badge(STATUS, l.status) + '</td></tr>';
   }
   function render(filter) {
-    document.getElementById('log-body').innerHTML = logs.filter(function (l) { return filter === 'all' || l.status === filter; }).map(row).join('');
+    $('log-body').innerHTML = logs.filter(function (l) { return filter === 'all' || l.status === filter; }).map(row).join('');
   }
   render('all');
-
   document.querySelectorAll('.filter').forEach(function (b) {
     b.addEventListener('click', function () {
       document.querySelectorAll('.filter').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
@@ -119,38 +179,87 @@
     });
   });
 
-  // hours = time out - time in - 1 hour lunch
-  const tin = document.getElementById('tin'), tout = document.getElementById('tout'), hrs = document.getElementById('hrs');
-  function calc() {
-    const a = tin.value.split(':'), b = tout.value.split(':');
-    const h = (b[0] * 60 + +b[1] - (a[0] * 60 + +a[1])) / 60 - 1;
-    hrs.value = h > 0 ? h.toFixed(1) : '0.0';
-    return h;
+  /* ---------- today's shift ---------- */
+  // shift = { day, inAt, inPhoto, outAt, outPhoto }; kept until it is sent
+  let shift = readStore(SHIFT_KEY, null);
+  if (shift && shift.day !== todayKey()) shift = null; // an old unfinished shift is dropped
+  function sentToday() {
+    return readStore(SENT_KEY, []).find(function (l) { return l.student === me.name && new Date(l.inAt).toDateString() === todayKey(); });
   }
-  tin.addEventListener('input', calc); tout.addEventListener('input', calc);
 
-  function err(id, msg) {
-    document.getElementById(id + '-error').textContent = msg;
-    document.getElementById(id).closest('.field').classList.toggle('is-invalid', !!msg);
+  function paint() {
+    const done = sentToday();
+    const hasIn = !!(shift && shift.inAt), hasOut = !!(shift && shift.outAt);
+    $('slot-in').classList.toggle('is-done', hasIn || !!done);
+    $('slot-out').classList.toggle('is-done', hasOut || !!done);
+    $('slot-out').classList.toggle('is-locked', !hasIn && !done);
+    const src = done || shift || {};
+    $('in-time').textContent = src.inAt ? fmtTime(new Date(src.inAt)) : 'Not yet';
+    $('in-note').textContent = src.inAt ? 'Photo taken on the spot' : 'Photo needed';
+    $('out-time').textContent = src.outAt ? fmtTime(new Date(src.outAt)) : 'Not yet';
+    $('out-note').textContent = src.outAt ? 'Photo taken on the spot' : hasIn ? 'Take it when you leave' : 'Opens after time in';
+
+    $('snap-in').hidden = hasIn || !!done;
+    $('snap-out').hidden = !hasIn || hasOut || !!done;
+    $('shift-actions').hidden = !!done || hasOut;
+    $('finish-form').hidden = !hasOut || !!done;
+    $('shift-done').hidden = !done;
+
+    const b = $('shift-badge');
+    if (done) { const st = STATUS[done.status || 'pending']; b.className = 'badge badge--' + st.cls; b.textContent = st.label; $('done-text').textContent = done.hrs + ' hours sent to ' + supervisor + '. Come back tomorrow to time in again.'; }
+    else if (hasOut) { b.className = 'badge badge--flag'; b.textContent = workedHours(shift.inAt, shift.outAt) + ' hours · add your task'; }
+    else if (hasIn) { b.className = 'badge badge--ok'; b.textContent = 'Timed in'; }
+    else { b.className = 'badge badge--wait'; b.textContent = 'Not timed in'; }
   }
-  document.getElementById('log-form').addEventListener('submit', function (e) {
+
+  function save() {
+    if (!writeStore(SHIFT_KEY, shift)) toast('This browser is out of space for photos. Clear some site data and try again.', 'alert');
+  }
+  function snap(kind) {
+    Camera.open(kind, function (shot) {
+      if (kind === 'in') shift = { day: todayKey(), inAt: shot.at, inPhoto: shot.photo };
+      else { shift.outAt = shot.at; shift.outPhoto = shot.photo; }
+      save(); paint();
+      toast(kind === 'in' ? 'Timed in at ' + fmtTime(new Date(shot.at)) + '.' : 'Timed out at ' + fmtTime(new Date(shot.at)) + '. Add what you worked on.', 'camera');
+      if (kind === 'out') setTimeout(function () { $('task').focus(); }, 80);
+    });
+  }
+  $('snap-in').addEventListener('click', function () { snap('in'); });
+  $('snap-out').addEventListener('click', function () { snap('out'); });
+  $('snap-out-again').addEventListener('click', function () { snap('out'); });
+
+  $('finish-form').addEventListener('submit', function (e) {
     e.preventDefault();
-    const task = document.getElementById('task').value.trim();
-    const h = calc();
-    err('task', task ? '' : 'Write a short line about what you did.');
-    err('tout', h > 0 ? '' : 'Time out must be after time in.');
-    if (!task || h <= 0) return;
-    const d = new Date(document.getElementById('date').value + 'T00:00');
-    const fmt = function (t) { const p = t.split(':'); const hh = +p[0]; return ((hh + 11) % 12 + 1) + ':' + p[1] + (hh < 12 ? ' AM' : ' PM'); };
-    logs.unshift({ date: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }), in: fmt(tin.value), out: fmt(tout.value), hrs: +h.toFixed(1), task: task, status: 'pending' });
+    const task = $('task').value.trim();
+    $('task-error').textContent = task ? '' : 'Write a short line about what you did.';
+    $('task').closest('.field').classList.toggle('is-invalid', !task);
+    if (!task) return;
+    const hrs = workedHours(shift.inAt, shift.outAt);
+    const entry = { id: Date.now(), student: me.name, inAt: shift.inAt, outAt: shift.outAt, hrs: hrs, task: task, inPhoto: shift.inPhoto, outPhoto: shift.outPhoto };
+    const sent = readStore(SENT_KEY, []);
+    sent.unshift(entry);
+    if (!writeStore(SENT_KEY, sent.slice(0, 5))) { toast('This browser is out of space for photos. Clear some site data and try again.', 'alert'); return; }
+    localStorage.removeItem(SHIFT_KEY); shift = null;
+    paint();
+    logs = sentRows().concat(OJ.hoursLog);
     document.querySelector('.filter[data-f="all"]').click();
     const first = document.querySelector('#log-body tr');
     first.style.background = 'var(--sage-20)';
     first.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' });
     setTimeout(function () { first.style.transition = 'background-color 1s'; first.style.background = ''; }, 1200);
-    e.target.reset(); calc();
-    toast('Entry sent to Engr. Dalisay for confirmation.');
+    toast(hrs + ' hours and both photos sent to ' + supervisor + '.');
   });
+
+  /* ---------- live clock ---------- */
+  function tick() {
+    const now = new Date();
+    $('clock').textContent = fmtTime(now, true);
+    $('today-day').textContent = fmtDay(now);
+  }
+  tick(); setInterval(tick, 1000);
+
+  Camera.wire();
+  paint();
 </script>
 </body>
 </html>

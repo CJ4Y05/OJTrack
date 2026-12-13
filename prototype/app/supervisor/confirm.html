@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Confirm hours · Host Supervisor · OJTrack</title>
-  <meta name="description" content="Confirm or return the hours your trainees logged.">
+  <meta name="description" content="Check each trainee's time-in and time-out photos, then confirm or return their hours.">
   <meta name="theme-color" content="#1C352D">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231C352D'/%3E%3Cpath d='M16 6a10 10 0 1 1-10 10' fill='none' stroke='%23A6B28B' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M11 16.5l3.5 3.5 6.5-7' fill='none' stroke='%23F9F6F3' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -34,7 +34,7 @@
             <thead>
               <tr>
                 <th style="width:40px"><label class="sr-only" for="all">Select all</label><input class="check" type="checkbox" id="all"></th>
-                <th>Trainee</th><th>Date</th><th>Hours</th><th>Task</th><th style="text-align:right">Action</th>
+                <th>Trainee</th><th>Photos</th><th>Date and time</th><th>Hours</th><th>Task</th><th style="text-align:right">Action</th>
               </tr>
             </thead>
             <tbody id="rows"></tbody>
@@ -49,10 +49,33 @@
 
       <div class="callout">
         <i data-icon="info"></i>
-        <div>Confirm only the days the trainee actually worked with you. If something is off, return the entry with a short note and the student can fix it.</div>
+        <div>Open the photos before you confirm. Check that the same trainee is in both, the face is clear, and the room is your office. Students take these with the live camera; they can't upload a picture or type a time. Only you see the photos.</div>
       </div>
 
     </main>
+  </div>
+</div>
+
+<!-- photo check modal: the supervisor is the only role that sees these photos -->
+<div class="modal" id="photo-modal" role="dialog" aria-modal="true" aria-labelledby="pm-title" hidden>
+  <div class="modal-card modal-card--photos">
+    <div class="modal-head">
+      <div><h2 id="pm-title">Check the photos</h2><p class="hint" id="pm-sub" style="margin-top:6px"></p></div>
+      <button class="icon-btn" type="button" data-close aria-label="Close"><i data-icon="x"></i></button>
+    </div>
+    <div class="photo-big">
+      <img id="pm-in" alt="">
+      <img id="pm-out" alt="">
+    </div>
+    <div class="photo-checks">
+      <span><i data-icon="user"></i>Same trainee in both photos</span>
+      <span><i data-icon="eye"></i>Face clear, nothing covering it</span>
+      <span><i data-icon="building"></i>Taken inside your office</span>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn--ghost" type="button" id="pm-return"><i data-icon="return"></i>Return entry</button>
+      <button class="btn btn--sage" type="button" id="pm-ok"><i data-icon="check"></i>Confirm hours</button>
+    </div>
   </div>
 </div>
 
@@ -65,7 +88,7 @@
     </div>
     <div class="field">
       <label for="rm-note">Note to the student</label>
-      <textarea class="textarea" id="rm-note" placeholder="e.g. Time out looks wrong, you left at 3:00 PM that day."></textarea>
+      <textarea class="textarea" id="rm-note" placeholder="e.g. The time-out photo doesn't show your face. Please see me."></textarea>
       <p class="field-error" id="rm-note-error"></p>
     </div>
     <div class="modal-actions">
@@ -79,18 +102,45 @@
 <script src="../../js/data.js"></script>
 <script src="../../js/motion.js"></script>
 <script src="../../js/app.js"></script>
+<script src="../../js/photo.js"></script>
 <script>
-  let logs = OJ.pendingLogs.slice();
-  let returning = null;
-  const tbody = document.getElementById('rows');
+  const place = OJ.accounts.supervisor.detail.split(' · ')[1];
+  const $ = function (id) { return document.getElementById(id); };
+
+  // entries a student sent from this browser (with real camera photos) come first
+  function sentEntries() {
+    return readStore(SENT_KEY, []).filter(function (l) { return !l.status; }).map(function (l) {
+      return Object.assign({ live: true, date: new Date(l.inAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) }, l);
+    });
+  }
+  let logs = sentEntries().concat(OJ.pendingLogs);
+  let returning = null, viewing = null;
+  const tbody = $('rows');
 
   function initials(n) { return n.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2); }
+  // sample entries get a drawn stand-in photo; live entries carry the real one
+  function photos(l) {
+    if (!l.inPhoto) {
+      l.inPhoto = samplePhoto(initials(l.student), 'Time in', l.inAt, l.student, place, '#dcd6cd');
+      l.outPhoto = samplePhoto(initials(l.student), 'Time out', l.outAt, l.student, place, '#d2cdc4');
+    }
+    return l;
+  }
+  function times(l) { return fmtTime(new Date(l.inAt)) + ' – ' + fmtTime(new Date(l.outAt)); }
+
   function render() {
     tbody.innerHTML = logs.map(function (l) {
+      photos(l);
+      const alt = function (k) { return l.student + ', time-' + k + ' photo'; };
       return '<tr data-id="' + l.id + '">' +
         '<td><label class="sr-only" for="c' + l.id + '">Select entry ' + l.id + '</label><input class="check row-check" type="checkbox" id="c' + l.id + '"></td>' +
         '<td><span class="who"><span class="avatar avatar--sm avatar--sage">' + initials(l.student) + '</span>' + l.student + '</span></td>' +
-        '<td class="num">' + l.date + '</td><td class="num"><b>' + l.hrs + '</b></td><td class="task">' + l.task + '</td>' +
+        '<td><div class="photo-pair">' +
+          '<button class="photo-thumb js-photos" type="button" aria-label="Check photos of ' + l.student + ', ' + l.date + '"><img src="' + l.inPhoto + '" alt="' + alt('in') + '"><span>In</span></button>' +
+          '<button class="photo-thumb js-photos" type="button" aria-label="Check photos of ' + l.student + ', ' + l.date + '" tabindex="-1"><img src="' + l.outPhoto + '" alt="' + alt('out') + '"><span>Out</span></button>' +
+        '</div></td>' +
+        '<td class="num" style="white-space:nowrap"><b>' + l.date + '</b><br><span class="hint">' + times(l) + '</span></td>' +
+        '<td class="num"><b>' + l.hrs + '</b></td><td class="task">' + l.task + '</td>' +
         '<td><div class="row-actions">' +
           '<button class="btn btn--sm btn--sage js-ok" type="button"><i data-icon="check"></i>Confirm</button>' +
           '<button class="btn btn--sm btn--ghost js-return" type="button"><i data-icon="return"></i>Return</button>' +
@@ -101,16 +151,22 @@
   }
   function update() {
     const total = logs.reduce(function (s, l) { return s + l.hrs; }, 0);
-    document.getElementById('summary').textContent = logs.length + ' entries waiting · ' + total + ' hours';
+    $('summary').textContent = logs.length + ' entries waiting · ' + Math.round(total * 10) / 10 + ' hours';
     const n = tbody.querySelectorAll('.row-check:checked').length;
-    const btn = document.getElementById('confirm-selected');
+    const btn = $('confirm-selected');
     btn.disabled = n === 0;
     btn.lastChild.textContent = n ? 'Confirm ' + n + ' selected' : 'Confirm selected';
-    document.getElementById('all').checked = logs.length && n === logs.length;
-    document.getElementById('empty').hidden = logs.length > 0;
+    $('all').checked = logs.length && n === logs.length;
+    $('empty').hidden = logs.length > 0;
     document.querySelector('.table-wrap').hidden = logs.length === 0;
     const badge = document.querySelector('.sb-link.is-active .sb-count');
     if (badge) { badge.textContent = logs.length; badge.hidden = logs.length === 0; }
+  }
+  // a live entry's result goes back to the student's page through localStorage
+  function markSent(ids, status, note) {
+    const sent = readStore(SENT_KEY, []);
+    sent.forEach(function (l) { if (ids.indexOf(l.id) > -1) { l.status = status; if (note) l.note = note; } });
+    writeStore(SENT_KEY, sent);
   }
   function removeRows(ids, message, iconName) {
     ids.forEach(function (id) { const tr = tbody.querySelector('tr[data-id="' + id + '"]'); if (tr) tr.classList.add('is-leaving'); });
@@ -120,9 +176,28 @@
     }, REDUCED ? 0 : 420);
     toast(message, iconName);
   }
+  function confirmOne(log) {
+    markSent([log.id], 'confirmed');
+    removeRows([log.id], log.hrs + ' hours confirmed for ' + log.student + '.');
+  }
+  function startReturn(log) {
+    returning = log;
+    $('rm-sub').textContent = log.student + ' · ' + log.date + ' · ' + log.hrs + ' hours';
+    $('rm-note').value = '';
+    $('rm-note-error').textContent = '';
+    openModal('return-modal');
+  }
+  function openPhotos(log) {
+    viewing = log;
+    $('pm-title').textContent = 'Check ' + log.student.split(' ')[0] + '\'s photos';
+    $('pm-sub').textContent = fmtDay(new Date(log.inAt)) + ' · ' + times(log) + ' · ' + log.hrs + ' hours';
+    $('pm-in').src = log.inPhoto; $('pm-in').alt = log.student + ', time-in photo, ' + fmtTime(new Date(log.inAt));
+    $('pm-out').src = log.outPhoto; $('pm-out').alt = log.student + ', time-out photo, ' + fmtTime(new Date(log.outAt));
+    openModal('photo-modal');
+  }
 
   tbody.addEventListener('change', update);
-  document.getElementById('all').addEventListener('change', function (e) {
+  $('all').addEventListener('change', function (e) {
     tbody.querySelectorAll('.row-check').forEach(function (c) { c.checked = e.target.checked; });
     update();
   });
@@ -130,28 +205,27 @@
     const tr = e.target.closest('tr'); if (!tr) return;
     const id = +tr.dataset.id;
     const log = logs.find(function (l) { return l.id === id; });
-    if (e.target.closest('.js-ok')) removeRows([id], log.hrs + ' hours confirmed for ' + log.student + '.');
-    if (e.target.closest('.js-return')) {
-      returning = log;
-      document.getElementById('rm-sub').textContent = log.student + ' · ' + log.date + ' · ' + log.hrs + ' hours';
-      document.getElementById('rm-note').value = '';
-      document.getElementById('rm-note-error').textContent = '';
-      openModal('return-modal');
-    }
+    if (e.target.closest('.js-photos')) openPhotos(log);
+    if (e.target.closest('.js-ok')) confirmOne(log);
+    if (e.target.closest('.js-return')) startReturn(log);
   });
-  document.getElementById('confirm-selected').addEventListener('click', function () {
+  $('pm-ok').addEventListener('click', function () { closeModal($('photo-modal')); confirmOne(viewing); });
+  $('pm-return').addEventListener('click', function () { closeModal($('photo-modal')); startReturn(viewing); });
+  $('confirm-selected').addEventListener('click', function () {
     const ids = Array.from(tbody.querySelectorAll('.row-check:checked')).map(function (c) { return +c.closest('tr').dataset.id; });
     const hrs = logs.filter(function (l) { return ids.indexOf(l.id) > -1; }).reduce(function (s, l) { return s + l.hrs; }, 0);
-    removeRows(ids, ids.length + ' entries confirmed · ' + hrs + ' hours.');
+    markSent(ids, 'confirmed');
+    removeRows(ids, ids.length + ' entries confirmed · ' + Math.round(hrs * 10) / 10 + ' hours.');
   });
-  document.getElementById('rm-send').addEventListener('click', function () {
-    const note = document.getElementById('rm-note').value.trim();
+  $('rm-send').addEventListener('click', function () {
+    const note = $('rm-note').value.trim();
     if (!note) {
-      document.getElementById('rm-note-error').textContent = 'Tell the student what to fix.';
-      document.getElementById('rm-note').closest('.field').classList.add('is-invalid');
+      $('rm-note-error').textContent = 'Tell the student what to fix.';
+      $('rm-note').closest('.field').classList.add('is-invalid');
       return;
     }
-    closeModal(document.getElementById('return-modal'));
+    closeModal($('return-modal'));
+    markSent([returning.id], 'returned', note);
     removeRows([returning.id], 'Entry returned to ' + returning.student + '.', 'return');
   });
 

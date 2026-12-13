@@ -168,11 +168,16 @@ A wrong username or password shows a message under the field instead, for exampl
 
   Each card shows its status, a note and its AI badge. A flagged card has a peach tint.
 
-**Log hours:**
-- **Form:** date, time in, time out, and "What did you work on?". Hours are calculated automatically (time out minus time in, minus a 1-hour lunch).
-- **Submitting:** this adds a highlighted row with "Waiting for supervisor" and shows a confirmation pop-up.
-- **Side card:** hours left, plus a note explaining returned entries.
-- **Log table:** columns are date, time, hours, task and status. Filter buttons: All, Waiting, Confirmed, Returned.
+**Log hours (photo timestamp):**
+- **Today card:** a live clock and the date, then two tiles: Time in and Time out. A student can't type a time.
+- **Time in with a photo:** opens the camera window. The student sees the live camera with a face oval and the running clock, takes the photo, then picks Retake or Use this photo. The date, time, name and host office are stamped into the picture. The camera is live only (no file upload), so an old picture can't be used.
+- **Time out with a photo:** opens after time in, works the same way.
+- **Finishing:** after time out the student writes "What did you work on today?" and clicks Send to supervisor. Hours = time out minus time in, minus a 1-hour lunch on shifts longer than 5 hours. The card then says "Today is logged" until the next day.
+- **Privacy line:** "Only your host supervisor sees these photos." The student, coordinator and admin never see the photo list.
+- **If the camera fails:** the window says why (blocked, no camera, in use) with a Try the camera again button. There is still no upload option.
+- **Side cards:** hours left, three tips before taking the photo, a note on returned entries.
+- **Log table:** date, time in, time out, hours, task and status. Filter buttons: All, Waiting, Confirmed, Returned.
+- **Django note:** the server clock sets time_in and time_out when each photo arrives, so changing the laptop clock does nothing. Hours_Log gets two photo fields (time_in_photo, time_out_photo).
 
 **Requirements:**
 - **Upload card:** choose which requirement the file is, then drop a file or click to choose one.
@@ -196,7 +201,8 @@ A wrong username or password shows a message under the field instead, for exampl
 - **"Waiting for confirmation":** a list of entries, newest first.
 
 **Confirm hours:**
-- **Table:** a checkbox per row and a select-all box. Columns are trainee (with initials avatar), date, hours and task.
+- **Table:** a checkbox per row and a select-all box. Columns are trainee (with initials avatar), photos (time-in and time-out thumbnails), date and time, hours and task.
+- **Check the photos:** clicking a thumbnail opens both photos side by side with the stamped times, and three things to check: same trainee in both photos, face clear, taken inside your office. Confirm hours and Return entry buttons sit in the same window.
 - **Row buttons:** Confirm and Return.
 - **Confirm selected:** a button at the top that confirms all checked rows at once. Confirmed rows slide away and a pop-up message appears.
 - **Return:** opens a pop-up window asking for a note to the student. The note is required.

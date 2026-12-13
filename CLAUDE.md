@@ -65,6 +65,7 @@ How the pieces fit:
 - `js/motion.js` runs on every page: swaps `<i data-icon="name">` for SVGs from `js/icons.js`, fills `[data-ring]` / `[data-bar]`, counts up `[data-count]`, adds the button ripple, and fades the page out on internal links (`leaveTo()`; opt out with `data-no-leave`).
 - `js/login.js` is landing-only: form validation, demo accounts, the loading pop-up, then redirect to `app/<role>/dashboard.html`.
 - Script order matters on role pages: `icons.js`, `data.js`, `motion.js`, `app.js`, then the page's inline script.
+- `js/photo.js` (student `hours.html` and supervisor `confirm.html` only, loaded after `app.js`): live-camera time in/out with the time stamped into the photo. No file upload, ever. Photos are shown to the host supervisor only. The prototype passes entries between the two pages through localStorage; `hours.html?reset` clears today for a fresh demo.
 - CSS: `css/tokens.css` (palette, buttons, badges, fields, motion; shared), `css/landing.css`, `css/app.css` (dashboard shell and components). Palette is fixed: forest #1C352D, sage #A6B28B, peach #F5C9B0, paper #F9F6F3; clay #B5543C only for "Unreadable"/returned.
 - The AI upload result and the coordinator's decision are simulated in each page's inline script. The UI must keep showing the coordinator, not the AI, as the one who decides.
 - Photos in `img/` are Unsplash stand-ins, credited in the landing footer.
