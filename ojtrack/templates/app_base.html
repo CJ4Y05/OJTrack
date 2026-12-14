@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% load static %}
+{# app_base.html: the dashboard shell for every role page.          #}
+{# A page sets role, page and page_title, then fills "content".     #}
+{# js/app.js still draws the sidebar and topbar into the empty      #}
+{# <aside> and <header> below, using data-role / data-page.         #}
+
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/app.css' %}">{% endblock %}
+
+{% block body_attrs %} data-role="{% block role %}{% endblock %}" data-page="{% block page %}{% endblock %}" data-title="{% block page_title %}{% endblock %}"{% endblock %}
+
+{% block body %}
+<a class="skip-link" href="#content">Skip to content</a>
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Sidebar"></aside>
+  <div class="main">
+    <header class="topbar" id="topbar"></header>
+    <main class="content page-enter" id="content">
+{% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% block modals %}{% endblock %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'js/icons.js' %}"></script>
+<script src="{% static 'js/data.js' %}"></script>
+<script src="{% static 'js/motion.js' %}"></script>
+<script src="{% static 'js/app.js' %}"></script>
+{% block page_scripts %}{% endblock %}
+{% endblock %}

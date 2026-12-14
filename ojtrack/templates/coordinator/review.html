@@ -1,0 +1,63 @@
+{% extends 'app_base.html' %}
+
+{% block title %}Review queue · OJT Coordinator · OJTrack{% endblock %}
+{% block description %}Uploaded requirements waiting for the coordinator's decision, with the AI pre-check result for each.{% endblock %}
+{% block role %}coordinator{% endblock %}
+{% block page %}review{% endblock %}
+{% block page_title %}Review queue{% endblock %}
+
+{% block content %}
+      <div class="page-head">
+        <div><h2>Review queue</h2><p>Every upload waits here for your decision. The AI flag only tells you where to look first.</p></div>
+        <div class="actions"><button class="btn btn--ghost" type="button" id="export"><i data-icon="download"></i>Export list</button></div>
+      </div>
+
+      <div class="filters" role="group" aria-label="Filter by AI flag" id="filters"></div>
+
+      <section class="card">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Upload</th><th>Student</th><th>Submitted as</th><th>AI thinks it is</th><th>AI flag</th><th>Why</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="grid g-2">
+        <div class="callout callout--peach"><i data-icon="alert"></i><div><b>Unreadable</b> means the scan was too blurry for OCR. Ask the student for a clearer copy instead of guessing.</div></div>
+        <div class="callout"><i data-icon="info"></i><div><b>Other</b> means the file doesn't look like any requirement type, such as a class schedule uploaded by mistake.</div></div>
+      </div>
+{% endblock %}
+
+{% block page_scripts %}
+<script>
+  const q = OJ.queue;
+  const filters = [['all', 'All'], ['flagged', 'Needs review'], ['unreadable', 'Unreadable'], ['other', 'Other'], ['passed', 'Passed checks']];
+  document.getElementById('filters').innerHTML = filters.map(function (f, i) {
+    const n = f[0] === 'all' ? q.length : q.filter(function (x) { return x.flag === f[0]; }).length;
+    return '<button class="filter" type="button" aria-pressed="' + (i === 0) + '" data-f="' + f[0] + '">' + f[1] + '<span class="n">' + n + '</span></button>';
+  }).join('');
+
+  function render(f) {
+    const rows = document.getElementById('rows');
+    rows.innerHTML = q.filter(function (x) { return f === 'all' || x.flag === f; }).map(function (x) {
+      return '<tr><td class="num"><b>' + x.id + '</b><small style="display:block;color:var(--muted);font-size:var(--fs-xs)">' + x.uploaded + '</small></td>' +
+        '<td style="white-space:nowrap">' + x.student + '</td><td>' + x.doc + '</td>' +
+        '<td>' + x.detected + (x.conf ? ' <span class="hint num">' + Math.round(x.conf * 100) + '%</span>' : '') + '</td>' +
+        '<td>' + badge(FLAG, x.flag) + '</td><td class="task">' + x.reason + '</td>' +
+        '<td><a class="btn btn--sm" href="{% url 'coordinator_review_detail' %}">Review</a></td></tr>';
+    }).join('');
+    Array.from(rows.children).forEach(function (tr, i) {
+      if (!REDUCED) tr.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: i * 40, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' });
+    });
+  }
+  render('all');
+  document.getElementById('filters').addEventListener('click', function (e) {
+    const b = e.target.closest('.filter'); if (!b) return;
+    document.querySelectorAll('.filter').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+    b.setAttribute('aria-pressed', 'true');
+    render(b.dataset.f);
+  });
+  document.getElementById('export').addEventListener('click', function () { toast('In the real system this downloads a CSV of the queue.', 'download'); });
+</script>
+{% endblock %}

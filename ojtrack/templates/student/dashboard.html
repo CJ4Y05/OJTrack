@@ -1,0 +1,99 @@
+{% extends 'app_base.html' %}
+
+{% block title %}Dashboard · Student · OJTrack{% endblock %}
+{% block description %}Student dashboard: hours progress, requirements and recent activity.{% endblock %}
+{% block role %}student{% endblock %}
+{% block page %}dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+      <section class="card hero-card" aria-labelledby="hello">
+        <div class="big-ring">
+          <svg class="ring" viewBox="0 0 120 120" data-ring="64" aria-hidden="true">
+            <circle class="ring-track" cx="60" cy="60" r="52"/>
+            <circle class="ring-fill" cx="60" cy="60" r="52"/>
+          </svg>
+          <div class="big-ring-label"><b class="num" data-count="312">0</b><small>of 486 hours</small></div>
+        </div>
+        <div>
+          <h2 id="hello">Good morning, Andrea.</h2>
+          <p>You're 64% of the way there. At 8 hours a day you finish in about 22 working days, well before the April 30 end date.</p>
+          <div class="actions">
+            <a class="btn btn--sage" href="{% url 'student_hours' %}"><i data-icon="plus"></i>Time in for today</a>
+            <a class="btn btn--light" href="{% url 'student_requirements' %}"><i data-icon="upload"></i>Upload a requirement</a>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid g-4" data-stagger>
+        <div class="card stat">
+          <span class="stat-icon"><i data-icon="checkCircle"></i></span>
+          <small>Confirmed hours</small>
+          <b class="num"><span data-count="312">0</span><small>hrs</small></b>
+          <span class="trend">+15.5 confirmed this week</span>
+        </div>
+        <div class="card stat">
+          <span class="stat-icon stat-icon--forest"><i data-icon="clock"></i></span>
+          <small>Waiting for supervisor</small>
+          <b class="num"><span data-count="16">0</span><small>hrs</small></b>
+          <span class="hint">2 entries from Dec 10-11</span>
+        </div>
+        <div class="card stat">
+          <span class="stat-icon"><i data-icon="file"></i></span>
+          <small>Requirements approved</small>
+          <b class="num"><span data-count="1">0</span><small>of 4</small></b>
+          <span class="hint">1 with coordinator</span>
+        </div>
+        <div class="card stat">
+          <span class="stat-icon stat-icon--peach"><i data-icon="flag"></i></span>
+          <small>Flagged by AI</small>
+          <b class="num"><span data-count="1">0</span><small>upload</small></b>
+          <span class="hint">Coordinator will decide</span>
+        </div>
+      </div>
+
+      <div class="grid g-main">
+        <section class="card">
+          <div class="card-head">
+            <div><h3>This week</h3><p>Hours logged per day</p></div>
+            <a class="link" href="{% url 'student_hours' %}">See all logs</a>
+          </div>
+          <div class="chart" id="week-chart"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><div><h3>Recent activity</h3><p>Updates on your hours and uploads</p></div></div>
+          <div class="list">
+            <div class="list-item"><span class="li-icon" style="background:var(--peach-30);color:var(--peach-dark)"><i data-icon="flag"></i></span><div class="list-main"><b>Week 6 DTR flagged</b><small>AI: supervisor signature field not found · Dec 11</small></div></div>
+            <div class="list-item"><span class="li-icon" style="background:var(--sage-20);color:#4a5636"><i data-icon="checkCircle"></i></span><div class="list-main"><b>7.5 hours confirmed</b><small>Engr. Dalisay · Dec 9</small></div></div>
+            <div class="list-item"><span class="li-icon" style="background:var(--clay-15);color:#8a3420"><i data-icon="return"></i></span><div class="list-main"><b>Dec 4 entry returned</b><small>"Please add time out" · Dec 5</small></div></div>
+            <div class="list-item"><span class="li-icon" style="background:var(--sage-20);color:#4a5636"><i data-icon="file"></i></span><div class="list-main"><b>Week 5 report approved</b><small>Prof. Abellana · Dec 7</small></div></div>
+          </div>
+        </section>
+      </div>
+
+      <section>
+        <div class="page-head" style="margin-bottom:16px">
+          <div><h2>Requirements</h2><p>Four documents for this program. Your coordinator approves each one.</p></div>
+          <a class="btn btn--ghost" href="{% url 'student_requirements' %}">Open requirements <i data-icon="arrow"></i></a>
+        </div>
+        <div class="grid g-3" id="req-grid" data-stagger></div>
+      </section>
+{% endblock %}
+
+{% block page_scripts %}
+<script>
+  // weekly chart
+  document.getElementById('week-chart').innerHTML = OJ.student.weekly.map(function (d) {
+    return '<div class="chart-col"><div class="chart-bar" style="--h:' + Math.max(d.h / 8 * 100, 3) + '%" data-v="' + d.h + 'h"></div><span>' + d.d + '</span></div>';
+  }).join('');
+
+  // requirement cards
+  document.getElementById('req-grid').innerHTML = OJ.requirements.map(function (r) {
+    return '<a class="card req-card' + (r.ai === 'flagged' ? ' is-flag' : '') + '" href="{% url 'student_requirements' %}">' +
+      '<div class="req-top"><h3>' + r.name + '</h3>' + badge(STATUS, r.status) + '</div>' +
+      '<p>' + r.note + '</p>' +
+      '<div class="req-meta"><span>' + (r.status === 'approved' ? 'Completed' : 'No deadline') + '</span>' + (r.ai ? badge(FLAG, r.ai) : '') + '</div></a>';
+  }).join('');
+</script>
+{% endblock %}

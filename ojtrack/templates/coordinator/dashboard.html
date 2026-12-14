@@ -1,0 +1,80 @@
+{% extends 'app_base.html' %}
+
+{% block title %}Dashboard · OJT Coordinator · OJTrack{% endblock %}
+{% block description %}OJT coordinator dashboard: review queue, AI flags and student progress.{% endblock %}
+{% block role %}coordinator{% endblock %}
+{% block page %}dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+      <section class="card hero-card" aria-labelledby="hello">
+        <div class="big-ring">
+          <svg class="ring" viewBox="0 0 120 120" data-ring="67" aria-hidden="true">
+            <circle class="ring-track" cx="60" cy="60" r="52"/>
+            <circle class="ring-fill" cx="60" cy="60" r="52" style="stroke:var(--peach)"/>
+          </svg>
+          <div class="big-ring-label"><b class="num" data-count="4">0</b><small>need a closer look</small></div>
+        </div>
+        <div>
+          <h2 id="hello">Good morning, Prof. Abellana.</h2>
+          <p>Six uploads are waiting for your decision. The AI flagged two, couldn't read one, and marked one as "Other". The last two passed every check, but they still need your approval.</p>
+          <div class="actions">
+            <a class="btn btn--sage" href="{% url 'coordinator_review' %}"><i data-icon="flag"></i>Open review queue</a>
+            <a class="btn btn--light" href="{% url 'coordinator_review_detail' %}"><i data-icon="eye"></i>Review the newest upload</a>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid g-4" data-stagger>
+        <div class="card stat"><span class="stat-icon"><i data-icon="users"></i></span><small>Interns this term</small><b class="num"><span data-count="38">0</span></b><span class="hint">In 9 host offices</span></div>
+        <div class="card stat"><span class="stat-icon stat-icon--peach"><i data-icon="file"></i></span><small>Waiting for review</small><b class="num"><span data-count="6">0</span></b><span class="hint">Oldest: Dec 9</span></div>
+        <div class="card stat"><span class="stat-icon stat-icon--forest"><i data-icon="checkCircle"></i></span><small>Approved this term</small><b class="num"><span data-count="142">0</span></b><span class="trend">+18 this week</span></div>
+        <div class="card stat"><span class="stat-icon"><i data-icon="chart"></i></span><small>AI agreed with you</small><b class="num"><span data-count="89">0</span><small>%</small></b><span class="hint">Across 64 reviews</span></div>
+      </div>
+
+      <div class="grid g-main">
+        <section class="card">
+          <div class="card-head"><div><h3>Review queue</h3><p>Sorted so the uploads that need you most come first</p></div><a class="link" href="{% url 'coordinator_review' %}">See all</a></div>
+          <div class="list" id="queue"></div>
+        </section>
+        <section class="card">
+          <div class="card-head"><div><h3>AI accuracy</h3><p>Compared with your final decisions</p></div></div>
+          <div class="metric-row" style="grid-template-columns:repeat(2,1fr)">
+            <div class="metric"><b class="num" data-count="0.89">0</b><small>Accuracy</small></div>
+            <div class="metric"><b class="num" data-count="0.86">0</b><small>Precision</small></div>
+            <div class="metric"><b class="num" data-count="0.92">0</b><small>Recall</small></div>
+            <div class="metric"><b class="num" data-count="0.89">0</b><small>F1-score</small></div>
+          </div>
+          <div class="callout" style="margin-top:16px">
+            <i data-icon="info"></i>
+            <div>Each decision you make is compared with the AI's flag (TP, FP, TN, FN). These numbers feed the evaluation chapter.</div>
+          </div>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="card-head"><div><h3>Student progress</h3><p>Confirmed hours and approved requirements</p></div></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Student</th><th>Host office</th><th style="width:30%">Hours</th><th>Requirements</th></tr></thead>
+            <tbody id="students"></tbody>
+          </table>
+        </div>
+      </section>
+{% endblock %}
+
+{% block page_scripts %}
+<script>
+  const order = { flagged: 0, unreadable: 1, other: 2, passed: 3 };
+  document.getElementById('queue').innerHTML = OJ.queue.slice().sort(function (a, b) { return order[a.flag] - order[b.flag]; }).slice(0, 5).map(function (q) {
+    return '<a class="list-item" href="{% url 'coordinator_review_detail' %}" style="text-decoration:none"><span class="li-icon"><i data-icon="file"></i></span>' +
+      '<div class="list-main"><b>' + q.doc + '</b><small>' + q.student + ' · ' + q.reason + '</small></div>' + badge(FLAG, q.flag) + '</a>';
+  }).join('');
+  document.getElementById('students').innerHTML = OJ.students.map(function (s) {
+    const pct = Math.round(s.hrs / OJ.program.requiredHours * 100);
+    return '<tr><td><b>' + s.name + '</b></td><td class="task">' + s.host + '</td>' +
+      '<td><div class="conf"><div class="bar bar--sage"><span data-bar="' + pct + '"></span></div><span class="num" style="font-size:var(--fs-xs);font-weight:600;min-width:60px">' + s.hrs + ' / 486</span></div></td>' +
+      '<td class="num">' + s.reqs + '</td></tr>';
+  }).join('');
+</script>
+{% endblock %}
