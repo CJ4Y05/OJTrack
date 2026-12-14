@@ -1,0 +1,206 @@
+{% extends 'app_base.html' %}
+
+{% block title %}Evaluation forms · Host Supervisor · OJTrack{% endblock %}
+{% block description %}Send a trainee's evaluation form to the OJT coordinator at the end of their OJT.{% endblock %}
+{% block role %}supervisor{% endblock %}
+{% block page %}evaluation{% endblock %}
+{% block page_title %}Evaluation forms{% endblock %}
+
+{% block content %}
+      <div class="page-head">
+        <div><h2>Send an evaluation form</h2><p>At the end of a trainee's OJT, fill in the evaluation form, scan or photograph it, and send it here. It goes to the trainee's OJT coordinator.</p></div>
+      </div>
+
+      <div class="grid g-main">
+        <section class="card" aria-labelledby="ev-title">
+          <div class="card-head"><div><h3 id="ev-title">Evaluation form</h3><p>Your details are filled in from your account. Change them if they're out of date.</p></div></div>
+
+          <form id="ev-form" novalidate>
+            <div class="form-grid">
+              <div class="field">
+                <label for="sender">Your name</label>
+                <input class="input" id="sender" autocomplete="name">
+                <p class="field-error" id="sender-error"></p>
+              </div>
+              <div class="field">
+                <label for="position">Your role at the company</label>
+                <input class="input" id="position" autocomplete="organization-title">
+                <p class="field-error" id="position-error"></p>
+              </div>
+              <div class="field full">
+                <label for="company">Company name</label>
+                <input class="input" id="company" autocomplete="organization">
+                <p class="field-error" id="company-error"></p>
+              </div>
+              <div class="field full">
+                <label for="trainee">Trainee</label>
+                <!-- filled from the trainees assigned to this supervisor; no typing -->
+                <select class="select" id="trainee"></select>
+                <p class="hint" id="trainee-hint"></p>
+              </div>
+              <div class="field full">
+                <label for="ev-files">Evaluation form files</label>
+                <label class="dropzone dropzone--sm" id="ev-drop" for="ev-files">
+                  <span class="dz-icon"><i data-icon="upload"></i></span>
+                  <b>Drop the pages here, or click to choose</b>
+                  <small>Photos or scans of every page · JPG, PNG or PDF, up to 10 MB each</small>
+                  <input class="sr-only" id="ev-files" type="file" accept=".pdf,.jpg,.jpeg,.png" multiple>
+                </label>
+                <ul class="file-list" id="file-list" aria-live="polite"></ul>
+                <p class="field-error" id="files-error"></p>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+              <button class="btn" type="submit"><i data-icon="arrow"></i>Send evaluation form</button>
+            </div>
+          </form>
+        </section>
+
+        <aside class="grid" style="align-content:start">
+          <section class="card">
+            <div class="card-head"><div><h3>Your trainees</h3><p>Hours toward each one's required hours, and evaluation status</p></div></div>
+            <div class="list" id="ev-trainees"></div>
+          </section>
+          <div class="callout"><i data-icon="shield"></i><div>Only the OJT coordinator sees the evaluation form. The coordinator records it as received.</div></div>
+        </aside>
+      </div>
+
+      <section class="card">
+        <div class="card-head"><div><h3>Sent evaluation forms</h3><p>Newest first</p></div></div>
+        <div class="list" id="sent-list"></div>
+      </section>
+{% endblock %}
+
+{% block page_scripts %}
+{% load static %}
+<script src="{% static 'js/evaluations.js' %}"></script>
+<script>
+  const $ = function (id) { return document.getElementById(id); };
+  const me = OJ.me;
+  const MAX_MB = 10;
+  const TYPES = /\.(pdf|jpe?g|png)$/i;
+  const byName = function (name) { return OJ.trainees.find(function (x) { return x.name === name; }); };
+
+  // 1. fill in the sender from the signed-in supervisor's account
+  $('sender').value = me.name;
+  $('position').value = me.position;
+  $('company').value = me.company;
+
+  // 2. the trainee list comes from the trainees assigned to this supervisor
+  // this supervisor's forms only (the ones for their own trainees)
+  function myForms() { return allEvaluations().filter(function (e) { return OJ.trainees.some(function (t) { return t.name === e.trainee; }); }); }
+  function sentFor(name) { return myForms().find(function (e) { return e.trainee === name; }); }
+  function fillTrainees() {
+    const chosen = $('trainee').value;
+    // closest to finishing first: they are the ones who need an evaluation soonest
+    const list = OJ.trainees.slice().sort(function (a, b) { return b.hrs - a.hrs; });
+    $('trainee').innerHTML = list.map(function (t) {
+      return '<option value="' + esc(t.name) + '">' + esc(t.name) + ' · ' + t.hrs + ' h' + (sentFor(t.name) ? ' · sent' : '') + '</option>';
+    }).join('') || '<option value="">No trainees assigned to you yet</option>';
+    if (chosen) $('trainee').value = chosen;
+    traineeHint();
+  }
+  function traineeHint() {
+    const t = byName($('trainee').value);
+    if (!t) { $('trainee-hint').textContent = 'The admin assigns trainees to you. Once they do, you can send their forms here.'; return; }
+    const left = t.required - t.hrs, sent = sentFor(t.name);
+    $('trainee-hint').textContent = sent && sent.status === 'newcopy' ? 'The coordinator asked for a new copy: "' + sent.note + '"'
+      : sent ? 'You already sent one on ' + sent.sent + '. Sending again adds these files to it.'
+      : left > 0 ? t.name.split(' ')[0] + ' has ' + left + ' hours left. You can send the form now or after the last day.'
+      : t.name.split(' ')[0] + ' has finished the required hours.';
+  }
+  $('trainee').addEventListener('change', traineeHint);
+
+  function renderTrainees() {
+    $('ev-trainees').innerHTML = OJ.trainees.map(function (t) {
+      const sent = sentFor(t.name);
+      return '<div class="list-item"><span class="avatar avatar--sm avatar--sage">' + esc(t.initials) + '</span>' +
+        '<div class="list-main"><b>' + esc(t.name) + '</b><small>' + t.hrs + ' of ' + t.required + ' hours</small></div>' +
+        (sent ? badge(EVAL_STATUS, sent.status) : '<span class="badge badge--wait">Not sent</span>') + '</div>';
+    }).join('') || '<div class="empty-note">' + icon('users') + '<span>No trainees assigned to you yet.</span></div>';
+  }
+
+  // 3. the files: several pages at once, each shown with a thumbnail and a remove button
+  let files = [];
+  function addFiles(list) {
+    const bad = [];
+    Array.from(list).forEach(function (f) {
+      if (!TYPES.test(f.name)) bad.push(f.name + ' is not a JPG, PNG or PDF');
+      else if (f.size > MAX_MB * 1024 * 1024) bad.push(f.name + ' is over ' + MAX_MB + ' MB');
+      else if (!files.some(function (x) { return x.name === f.name && x.size === f.size; })) files.push(f);
+    });
+    $('files-error').textContent = bad.join('. ');
+    $('ev-files').closest('.field').classList.toggle('is-invalid', bad.length > 0);
+    renderFiles();
+  }
+  function size(b) { return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+  function renderFiles() {
+    $('file-list').innerHTML = files.map(function (f, i) {
+      const thumb = /^image\//.test(f.type)
+        ? '<img class="file-thumb" src="' + URL.createObjectURL(f) + '" alt="">'
+        : '<span class="file-thumb">' + icon('file') + '</span>';
+      return '<li>' + thumb + '<div class="list-main"><b>' + esc(f.name) + '</b><small>Page ' + (i + 1) + ' · ' + size(f.size) + '</small></div>' +
+        '<button class="icon-btn" type="button" data-remove="' + i + '" aria-label="Remove ' + esc(f.name) + '">' + icon('trash') + '</button></li>';
+    }).join('');
+  }
+  $('ev-files').addEventListener('change', function () { addFiles(this.files); this.value = ''; });
+  $('file-list').addEventListener('click', function (e) {
+    const b = e.target.closest('[data-remove]'); if (!b) return;
+    files.splice(+b.dataset.remove, 1);
+    renderFiles();
+  });
+  const drop = $('ev-drop');
+  ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(function (ev) {
+    drop.addEventListener(ev, function (e) {
+      e.preventDefault();
+      drop.classList.toggle('is-over', ev === 'dragenter' || ev === 'dragover');
+      if (ev === 'drop') addFiles(e.dataTransfer.files);
+    });
+  });
+
+  // 4. the list of forms already sent
+  function renderSent() {
+    const forms = myForms();
+    $('sent-list').innerHTML = forms.length ? forms.map(function (e) {
+      return '<div class="list-item"><span class="li-icon">' + icon('file') + '</span><div class="list-main"><b>' + esc(e.trainee) + '</b>' +
+        '<small>' + e.files.length + (e.files.length > 1 ? ' files' : ' file') + ' · sent by ' + esc(e.sender) + ', ' + esc(e.position) + ', ' + esc(e.company) + ' · ' + e.sent + '</small>' +
+        (e.status === 'newcopy' ? '<small style="color:var(--clay)">Coordinator: "' + esc(e.note) + '"</small>' : '') + '</div>' +
+        badge(EVAL_STATUS, e.status) + '</div>';
+    }).join('') : '<p class="hint">No evaluation forms sent yet.</p>';
+  }
+
+  // 5. check every field, then send (in the prototype, "send" only adds it to the list)
+  function need(id, message) {
+    const ok = $(id).value.trim() !== '';
+    $(id + '-error').textContent = ok ? '' : message;
+    $(id).closest('.field').classList.toggle('is-invalid', !ok);
+    return ok;
+  }
+  $('ev-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const ok = [need('sender', 'Write your name.'), need('position', 'Write your role at the company.'), need('company', 'Write the company name.')].every(Boolean);
+    const hasFiles = files.length > 0;
+    if (hasFiles) $('files-error').textContent = '';
+    else $('files-error').textContent = 'Add at least one photo or scan of the form.';
+    $('ev-files').closest('.field').classList.toggle('is-invalid', !hasFiles);
+    if (!ok || !hasFiles) { const bad = document.querySelector('.field.is-invalid .input') || $('ev-files'); bad.focus(); return; }
+
+    const name = $('trainee').value;
+    if (!byName(name)) { toast('No trainee to send a form for yet.', 'alert'); return; }
+    const sentFiles = await Promise.all(files.map(async function (f) { return { name: f.name, preview: await previewOf(f) }; }));
+    const saved = saveEvaluation({
+      trainee: name, sender: $('sender').value.trim(), position: $('position').value.trim(), company: $('company').value.trim(),
+      files: sentFiles, sent: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    });
+    if (!saved) { toast('This browser is out of space for the pages. Clear some site data and try again.', 'alert'); return; }
+
+    toast('Evaluation form for ' + name + ' sent to ' + byName(name).coordinator + ' (' + sentFiles.length + (sentFiles.length > 1 ? ' files).' : ' file).'), 'checkCircle');
+    files = [];
+    renderFiles(); fillTrainees(); renderTrainees(); renderSent();
+    const first = $('sent-list').firstElementChild;
+    if (first && !REDUCED) first.animate([{ background: 'var(--sage-20)' }, { background: 'transparent' }], { duration: 1600 });
+  });
+
+  fillTrainees(); renderTrainees(); renderSent();
+</script>
+{% endblock %}

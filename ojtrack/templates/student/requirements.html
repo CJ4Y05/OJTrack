@@ -8,47 +8,14 @@
 
 {% block content %}
       <div class="page-head">
-        <div><h2>Requirements</h2><p>1 of 4 approved. No deadlines: upload each one when it's ready. Use a clear scan of a typed or printed document.</p></div>
+        <div><h2>Requirements</h2><p>{{ oj.student.approved }} of {{ oj.requirements|length }} approved. No deadlines: upload each one when it's ready. Use a clear scan of a typed or printed document.</p></div>
       </div>
 
       <div class="grid g-main">
         <section class="card" aria-labelledby="up-title">
           <div class="card-head"><div><h3 id="up-title">Upload a document</h3><p>PDF, JPG or PNG, up to 10 MB</p></div></div>
-
-          <div id="upload-step">
-            <div class="field" style="margin-bottom:16px">
-              <label for="req-type">Which requirement is this?</label>
-              <select class="select" id="req-type">
-                <option value="weekly">Weekly Report with DTR (Week 6, upload again)</option>
-                <option value="final">Final Report</option>
-                <option value="coc">Certificate of Completion</option>
-              </select>
-            </div>
-            <p class="hint" id="drop-hint" style="margin-bottom:12px"></p>
-            <!-- one upload box per file; the weekly requirement has two (report + DTR) -->
-            <div class="drops" id="drops"></div>
-          </div>
-
-          <div id="check-step" hidden>
-            <div class="list" id="check-files"></div>
-            <div class="ai-steps" id="ai-steps" style="margin-top:16px">
-              <div class="ai-step"><span class="s-dot"></span>Cleaning the image<small>OpenCV</small></div>
-              <div class="ai-step"><span class="s-dot"></span>Reading the text<small>Tesseract OCR</small></div>
-              <div class="ai-step"><span class="s-dot"></span>Identifying the document type<small>Classifier</small></div>
-              <div class="ai-step"><span class="s-dot"></span>Checking required items<small>Rule checks</small></div>
-            </div>
-          </div>
-
-          <div id="result-step" hidden>
-            <div class="callout callout--peach" style="margin-bottom:16px">
-              <i data-icon="flag"></i>
-              <div><b id="res-headline">Flagged. Sent to your coordinator.</b><br>The AI doesn't approve or reject. Prof. Abellana will make the decision.</div>
-            </div>
-            <div id="results"></div>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px">
-              <button class="btn" type="button" id="again"><i data-icon="upload"></i>Upload another file</button>
-            </div>
-          </div>
+          {# Uploading arrives with iteration 3 (Submission) and the AI pre-check with iteration 4. #}
+          <div class="empty-note"><i data-icon="upload"></i><span>Uploading opens soon. Each file will get an AI pre-check, then go to your coordinator, who makes the decision.</span></div>
         </section>
 
         <aside class="grid" style="align-content:start">
@@ -77,127 +44,8 @@
 
 {% block page_scripts %}
 <script>
-  const $ = function (id) { return document.getElementById(id); };
-
-  function renderTable() {
-    $('req-body').innerHTML = OJ.requirements.map(function (r) {
-      return '<tr id="r-' + r.id + '"><td><b>' + r.name + '</b></td><td>' + (r.ai ? badge(FLAG, r.ai) : '<span class="hint">No upload yet</span>') + '</td><td>' + badge(STATUS, r.status) + '</td><td class="task">' + r.note + '</td></tr>';
-    }).join('');
-  }
-  renderTable();
-
-  // the files one requirement needs: the weekly one lists two, the others are one file
-  function filesOf(r) { return r.files || [{ id: r.id, name: r.name, checks: r.checks }]; }
-  function current() { return OJ.requirements.find(function (r) { return r.id === $('req-type').value; }); }
-
-  // a pretend AI result for each kind of file (the real one comes from the Django backend)
-  const RESULT = {
-    report: { flag: 'passed',  conf: 94, ok: ['Student name found: Andrea Villanueva', 'Week covered found: Dec 7-11, 2026', 'Tasks listed'], miss: [] },
-    dtr:    { flag: 'flagged', conf: 91, ok: ['Student name found: Andrea Villanueva', 'Dates and times found: Dec 7-11'], miss: ['Supervisor signature field not found'] },
-    final:  { flag: 'flagged', conf: 93, ok: ['Student name found: Andrea Villanueva', 'Title page found'], miss: ['Date not found'] },
-    coc:    { flag: 'flagged', conf: 92, ok: ['Student name found: Andrea Villanueva', 'Hours rendered found: 486'], miss: ['Signature field not found'] }
-  };
-
-  // build the upload boxes for the chosen requirement
-  let picked = {}; // file id -> chosen file name
-  function buildDrops() {
-    const files = filesOf(current());
-    picked = {};
-    $('drop-hint').textContent = files.length > 1
-      ? 'Two files for this week: upload your ' + files.map(function (f) { return f.name; }).join(' and your ') + '. The AI checks each one.'
-      : 'One file. The AI checks it for: ' + files[0].checks.toLowerCase() + '.';
-    $('drops').innerHTML = files.map(function (f) {
-      return '<label class="dropzone' + (files.length > 1 ? ' dropzone--sm' : '') + '" for="file-' + f.id + '" data-file="' + f.id + '">' +
-        '<span class="dz-icon">' + icon('upload') + '</span>' +
-        '<b>' + f.name + '</b>' +
-        '<small id="pick-' + f.id + '">Drop it here, or click to choose</small>' +
-        '<input class="sr-only" id="file-' + f.id + '" type="file" accept=".pdf,.jpg,.jpeg,.png"></label>';
-    }).join('');
-  }
-  buildDrops();
-  $('req-type').addEventListener('change', buildDrops);
-
-  function pick(id, name) {
-    picked[id] = name;
-    $('pick-' + id).textContent = name;
-    document.querySelector('[data-file="' + id + '"]').classList.add('is-picked');
-    const files = filesOf(current());
-    const missing = files.filter(function (f) { return !picked[f.id]; });
-    if (missing.length) toast('Got it. Now add your ' + missing[0].name + '.', 'upload');
-    else start(files);
-  }
-  // drag-and-drop and the file picker, for every box
-  $('drops').addEventListener('change', function (e) {
-    const box = e.target.closest('[data-file]');
-    if (box && e.target.files[0]) pick(box.dataset.file, e.target.files[0].name);
-  });
-  ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(function (ev) {
-    $('drops').addEventListener(ev, function (e) {
-      const box = e.target.closest('[data-file]'); if (!box) return;
-      e.preventDefault();
-      box.classList.toggle('is-over', ev === 'dragenter' || ev === 'dragover');
-      if (ev === 'drop' && e.dataTransfer.files[0]) pick(box.dataset.file, e.dataTransfer.files[0].name);
-    });
-  });
-
-  // a pretend run of the AI pipeline over every file
-  function start(files) {
-    $('check-files').innerHTML = files.map(function (f) {
-      return '<div class="list-item"><span class="li-icon">' + icon('file') + '</span><div class="list-main"><b>' + picked[f.id] + '</b><small>' + f.name + '</small></div></div>';
-    }).join('');
-    $('upload-step').hidden = true;
-    $('check-step').hidden = false;
-    const steps = document.querySelectorAll('.ai-step');
-    steps.forEach(function (s) { s.className = 'ai-step'; });
-    const t = REDUCED ? 120 : 750;
-    steps.forEach(function (s, i) {
-      setTimeout(function () { if (i) steps[i - 1].className = 'ai-step is-done'; s.className = 'ai-step is-active'; }, i * t);
-    });
-    setTimeout(function () {
-      steps[steps.length - 1].className = 'ai-step is-done';
-      setTimeout(function () { showResults(files); }, REDUCED ? 50 : 400);
-    }, steps.length * t);
-  }
-
-  function showResults(files) {
-    $('check-step').hidden = true;
-    $('results').innerHTML = files.map(function (f) {
-      const r = RESULT[f.id];
-      return '<div class="result-file"><div class="conf" style="margin-bottom:12px">' +
-        '<span style="font-size:var(--fs-sm);font-weight:600">' + f.name + '</span>' +
-        '<div class="bar bar--sage"><span data-conf="' + r.conf + '"></span></div>' +
-        '<b class="num" style="font-size:var(--fs-sm)">' + r.conf + '%</b>' + badge(FLAG, r.flag) + '</div>' +
-        '<ul class="check-list">' +
-          r.ok.map(function (t) { return '<li class="ok">' + icon('check') + t + '</li>'; }).join('') +
-          r.miss.map(function (t) { return '<li class="miss">' + icon('x') + t + '</li>'; }).join('') +
-        '</ul></div>';
-    }).join('');
-
-    const flagged = files.filter(function (f) { return RESULT[f.id].flag !== 'passed'; });
-    $('res-headline').textContent = flagged.length
-      ? 'Flagged: ' + flagged.map(function (f) { return f.name + ', ' + RESULT[f.id].miss[0].toLowerCase(); }).join('; ') + '. Sent to your coordinator.'
-      : 'Passed the AI check. Sent to your coordinator.';
-
-    const res = $('result-step');
-    res.hidden = false;
-    res.classList.remove('page-enter'); void res.offsetWidth; res.classList.add('page-enter');
-    setTimeout(function () {
-      document.querySelectorAll('[data-conf]').forEach(function (b) { b.style.width = b.dataset.conf + '%'; });
-    }, 60);
-
-    const req = current();
-    req.status = 'review';
-    req.ai = flagged.length ? 'flagged' : 'passed';
-    req.note = files.map(function (f) { return f.name + ': ' + (RESULT[f.id].miss[0] ? 'AI flag, ' + RESULT[f.id].miss[0].toLowerCase() : 'passed the AI check'); }).join('; ');
-    renderTable();
-    $('r-' + req.id).animate([{ background: 'var(--peach-30)' }, { background: 'transparent' }], { duration: 1800 });
-    toast(files.length > 1 ? 'Both files uploaded. Your coordinator has them now.' : 'Uploaded. Your coordinator has it now.', 'upload');
-  }
-
-  $('again').addEventListener('click', function () {
-    $('result-step').hidden = true;
-    $('upload-step').hidden = false;
-    buildDrops();
-  });
+  document.getElementById('req-body').innerHTML = OJ.requirements.map(function (r) {
+    return '<tr id="r-' + r.id + '"><td><b>' + esc(r.name) + '</b></td><td>' + (r.ai ? badge(FLAG, r.ai) : '<span class="hint">No upload yet</span>') + '</td><td>' + badge(STATUS, r.status) + '</td><td class="task">' + esc(r.note) + '</td></tr>';
+  }).join('');
 </script>
 {% endblock %}

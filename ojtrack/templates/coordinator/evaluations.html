@@ -1,0 +1,172 @@
+{% extends 'app_base.html' %}
+{% load static %}
+
+{% block title %}Evaluation forms · OJT Coordinator · OJTrack{% endblock %}
+{% block description %}Evaluation forms from host supervisors: open each one, then record it as received or ask for a new copy.{% endblock %}
+{% block role %}coordinator{% endblock %}
+{% block page %}evaluations{% endblock %}
+{% block page_title %}Evaluation forms{% endblock %}
+
+{% block content %}
+      <div class="page-head">
+        <div><h2>Evaluation forms</h2><p>Host supervisors send these at the end of a trainee's OJT. Open each one, then record it as received or ask the supervisor for a new copy.</p></div>
+      </div>
+
+      <div class="grid g-4" id="ev-stats"></div>
+
+      <div class="filters" role="group" aria-label="Filter by status" id="filters"></div>
+
+      <section class="card">
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Trainee</th><th>Sent by</th><th>Pages</th><th>Sent</th><th>Status</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><div><h3>No evaluation form yet</h3><p>Trainees whose supervisor hasn't sent one, closest to finishing first</p></div></div>
+        <div class="list" id="missing"></div>
+      </section>
+{% endblock %}
+
+{% block modals %}
+<!-- one evaluation form: its pages, then the coordinator's decision -->
+<div class="modal" id="ev-modal" role="dialog" aria-modal="true" aria-labelledby="em-title" hidden>
+  <div class="modal-card modal-card--photos">
+    <div class="modal-head">
+      <div><h2 id="em-title">Evaluation form</h2><p class="hint" id="em-meta" style="margin-top:6px"></p></div>
+      <button class="icon-btn" type="button" data-close aria-label="Close"><i data-icon="x"></i></button>
+    </div>
+    <div class="ev-pages" id="em-pages"></div>
+    <div class="field" style="margin-top:18px">
+      <label for="em-note">Note to the supervisor</label>
+      <textarea class="textarea" id="em-note" placeholder="e.g. Page 2 is cut off. Please send a full scan of it."></textarea>
+      <p class="field-error" id="em-note-error"></p>
+    </div>
+    <div class="modal-actions" id="em-actions">
+      <button class="btn btn--ghost" type="button" data-d="newcopy"><i data-icon="return"></i>Ask for a new copy</button>
+      <button class="btn btn--sage" type="button" data-d="received"><i data-icon="checkCircle"></i>Mark as received</button>
+    </div>
+    <p class="hint" id="em-done" style="margin-top:14px" hidden></p>
+  </div>
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{% static 'js/evaluations.js' %}"></script>
+<script>
+  const $ = function (id) { return document.getElementById(id); };
+  let filter = 'all', openId = null;
+  // same statuses, worded for the coordinator
+  const MY_STATUS = Object.assign({}, EVAL_STATUS, { waiting: { label: 'Waiting for you', cls: 'wait' } });
+
+  function studentOf(name) { return OJ.students.find(function (x) { return x.name === name; }); }
+  // only forms for this coordinator's own students
+  function myEvaluations() { return allEvaluations().filter(function (e) { return studentOf(e.trainee); }); }
+
+  // the numbers across the top
+  function missingFrom(list) {
+    const sent = list.map(function (e) { return e.trainee; });
+    return OJ.students.filter(function (s) { return sent.indexOf(s.name) < 0; }).sort(function (a, b) { return b.hrs - a.hrs; });
+  }
+  function renderStats(list) {
+    const n = function (st) { return list.filter(function (e) { return e.status === st; }).length; };
+    const missing = missingFrom(list).length;
+    $('ev-stats').innerHTML = [
+      ['flag', 'stat-icon--peach', 'Waiting for you', n('waiting'), 'Open and record them'],
+      ['checkCircle', '', 'Received', n('received'), 'Recorded by you'],
+      ['return', 'stat-icon--clay', 'New copy asked', n('newcopy'), 'Back with the supervisor'],
+      ['users', 'stat-icon--forest', 'Not sent yet', missing, 'Of ' + OJ.students.length + ' trainees']
+    ].map(function (s) {
+      return '<div class="card stat"><span class="stat-icon ' + s[1] + '">' + icon(s[0]) + '</span><small>' + s[2] + '</small><b class="num">' + s[3] + '</b><span class="hint">' + s[4] + '</span></div>';
+    }).join('');
+  }
+
+  function renderFilters(list) {
+    const f = [['all', 'All'], ['waiting', 'Waiting for you'], ['received', 'Received'], ['newcopy', 'New copy asked']];
+    $('filters').innerHTML = f.map(function (x) {
+      const count = x[0] === 'all' ? list.length : list.filter(function (e) { return e.status === x[0]; }).length;
+      return '<button class="filter" type="button" aria-pressed="' + (x[0] === filter) + '" data-f="' + x[0] + '">' + x[1] + '<span class="n">' + count + '</span></button>';
+    }).join('');
+  }
+
+  function render() {
+    // waiting ones first: they need the coordinator
+    const order = { waiting: 0, newcopy: 1, received: 2 };
+    const list = myEvaluations().sort(function (a, b) { return order[a.status] - order[b.status]; });
+    renderStats(list); renderFilters(list);
+    const shown = list.filter(function (e) { return filter === 'all' || e.status === filter; });
+    $('rows').innerHTML = shown.length ? shown.map(function (e) {
+      const st = studentOf(e.trainee);
+      return '<tr><td style="white-space:nowrap"><b>' + esc(e.trainee) + '</b><small style="display:block;color:var(--muted);font-size:var(--fs-xs)">' + st.hrs + ' of ' + st.required + ' hours</small></td>' +
+        '<td>' + esc(e.sender) + '<small style="display:block;color:var(--muted);font-size:var(--fs-xs)">' + esc(e.position) + ', ' + esc(e.company) + '</small></td>' +
+        '<td class="num">' + e.files.length + '</td><td class="num" style="white-space:nowrap">' + e.sent + '</td>' +
+        '<td>' + badge(MY_STATUS, e.status) + '</td>' +
+        '<td><button class="btn btn--sm" type="button" data-open-ev="' + e.id + '">' + (e.status === 'waiting' ? 'Review' : 'Open') + '</button></td></tr>';
+    }).join('') : '<tr class="empty-row"><td colspan="6">No evaluation forms here yet. Host supervisors send them at the end of each trainee\'s OJT.</td></tr>';
+
+    // trainees with no form at all
+    const missing = missingFrom(list);
+    $('missing').innerHTML = missing.length ? missing.map(function (s) {
+      const left = s.required - s.hrs;
+      return '<div class="list-item"><span class="li-icon">' + icon('user') + '</span><div class="list-main"><b>' + esc(s.name) + '</b><small>' + esc(s.host || s.program) + '</small></div>' +
+        '<span class="hint num" style="font-weight:600">' + (left > 0 ? left + ' hours left' : 'Hours complete') + '</span></div>';
+    }).join('') : '<p class="hint">' + (OJ.students.length ? 'Every trainee has an evaluation form.' : 'No students in your programs yet.') + '</p>';
+  }
+
+  // a page with no picture (a PDF, or a sample form): a plain drawn page with the file name
+  function pageHtml(f, e, i) {
+    if (f.preview) return '<figure class="ev-page"><img src="' + f.preview + '" alt="Page ' + (i + 1) + ' of the evaluation form for ' + e.trainee + '"><figcaption class="hint">' + f.name + '</figcaption></figure>';
+    return '<figure class="ev-page"><div class="doc-paper" role="img" aria-label="Page ' + (i + 1) + ': ' + f.name + '">' +
+      '<h4>TRAINEE EVALUATION</h4><p>Trainee: <mark>' + e.trainee + '</mark></p><p>' + e.company + '</p>' +
+      '<div class="ln"></div><div class="ln" style="width:90%"></div><div class="ln" style="width:94%"></div><div class="ln" style="width:70%"></div>' +
+      '<div class="ln" style="width:85%"></div><div class="ln" style="width:60%"></div>' +
+      '<p style="margin-top:10px">' + e.sender + ', ' + e.position + '</p></div>' +
+      '<figcaption class="hint">' + f.name + '</figcaption></figure>';
+  }
+
+  function openForm(id) {
+    const e = myEvaluations().find(function (x) { return x.id === id; });
+    openId = id;
+    $('em-title').textContent = 'Evaluation form · ' + e.trainee;
+    $('em-meta').textContent = 'From ' + e.sender + ', ' + e.position + ', ' + e.company + ' · sent ' + e.sent + ' · ' + e.files.length + (e.files.length > 1 ? ' pages' : ' page');
+    $('em-pages').innerHTML = e.files.map(function (f, i) { return pageHtml(f, e, i); }).join('');
+    $('em-note').value = e.note || '';
+    $('em-note-error').textContent = '';
+    $('em-note').closest('.field').classList.remove('is-invalid');
+    const done = e.status !== 'waiting';
+    $('em-done').hidden = !done;
+    $('em-done').textContent = done ? (e.status === 'received' ? 'You recorded this as received' : 'You asked for a new copy') + (e.decided ? ' on ' + e.decided : '') + '. You can change it below.' : '';
+    openModal('ev-modal');
+  }
+
+  document.addEventListener('click', function (ev) {
+    const b = ev.target.closest('[data-open-ev]'); if (b) openForm(b.dataset.openEv);
+  });
+  $('filters').addEventListener('click', function (ev) {
+    const b = ev.target.closest('.filter'); if (!b) return;
+    filter = b.dataset.f; render();
+  });
+
+  // the coordinator decides; a new copy needs a note so the supervisor knows what to fix
+  $('em-actions').addEventListener('click', function (ev) {
+    const b = ev.target.closest('[data-d]'); if (!b) return;
+    const note = $('em-note').value.trim();
+    if (b.dataset.d === 'newcopy' && !note) {
+      $('em-note-error').textContent = 'Tell the supervisor what to fix.';
+      $('em-note').closest('.field').classList.add('is-invalid');
+      $('em-note').focus();
+      return;
+    }
+    decideEvaluation(openId, b.dataset.d, note);
+    const e = myEvaluations().find(function (x) { return x.id === openId; });
+    closeModal($('ev-modal'));
+    render();
+    toast(b.dataset.d === 'received' ? 'Recorded: evaluation form for ' + e.trainee + ' received.' : 'Asked ' + e.sender + ' for a new copy.', b.dataset.d === 'received' ? 'checkCircle' : 'return');
+  });
+
+  render();
+</script>
+{% endblock %}

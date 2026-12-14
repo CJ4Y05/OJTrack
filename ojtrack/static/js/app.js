@@ -8,36 +8,41 @@ const NAV = {
   student: [
     { page: 'dashboard', label: 'Dashboard', icon: 'home', href: '/student/' },
     { page: 'hours', label: 'Log hours', icon: 'clock', href: '/student/hours/' },
-    { page: 'requirements', label: 'Requirements', icon: 'file', href: '/student/requirements/', count: 2 }
+    { page: 'requirements', label: 'Requirements', icon: 'file', href: '/student/requirements/', count: function () { return OJ.requirements.filter(function (r) { return r.status === 'missing'; }).length; } }
   ],
   supervisor: [
     { page: 'dashboard', label: 'Dashboard', icon: 'home', href: '/supervisor/' },
-    { page: 'confirm', label: 'Confirm hours', icon: 'checkCircle', href: '/supervisor/confirm/', count: 6 }
+    { page: 'confirm', label: 'Confirm hours', icon: 'checkCircle', href: '/supervisor/confirm/', count: function () { return OJ.pendingLogs.length; } },
+    { page: 'evaluation', label: 'Evaluation forms', icon: 'file', href: '/supervisor/evaluation/' }
   ],
   coordinator: [
     { page: 'dashboard', label: 'Dashboard', icon: 'home', href: '/coordinator/' },
-    { page: 'review', label: 'Review queue', icon: 'flag', href: '/coordinator/review/', count: 4 }
+    { page: 'students', label: 'Students', icon: 'users', href: '/coordinator/students/', count: function () { return OJ.queue.length; } },
+    { page: 'evaluations', label: 'Evaluation forms', icon: 'file', href: '/coordinator/evaluations/' }
   ],
   admin: [
     { page: 'dashboard', label: 'Dashboard', icon: 'home', href: '/admin-panel/' },
     { page: 'accounts', label: 'Accounts', icon: 'users', href: '/admin-panel/accounts/' },
-    { page: 'program', label: 'Program settings', icon: 'settings', href: '/admin-panel/program/' }
+    { page: 'program', label: 'Programs', icon: 'settings', href: '/admin-panel/program/' }
   ]
 };
 
-// the "Useful" block in each role's sidebar, picked from what the study says each role needs
+// the "Useful" block in each role's sidebar, picked from what the study says each role needs.
+// Everything comes from the database (OJ); an empty list shows a short "nothing yet" line.
+function sbEmpty(text) { return '<p class="sb-empty">' + text + '</p>'; }
 function usefulBlock(role) {
   const p = OJ.program;
   if (role === 'student') {
-    const s = OJ.student, pct = Math.round(s.hoursDone / p.requiredHours * 100);
+    const s = OJ.student, need = p ? p.requiredHours : 0;
+    const pct = need ? Math.min(100, Math.round(s.hoursDone / need * 100)) : 0;
     return '' +
       '<div class="sb-card"><h4>' + icon('clock') + 'Hours progress</h4>' +
-        '<div class="sb-big num">' + s.hoursDone + '<small>/ ' + p.requiredHours + ' hrs</small></div>' +
+        '<div class="sb-big num">' + s.hoursDone + '<small>/ ' + need + ' hrs</small></div>' +
         '<div class="sb-bar"><span data-bar="' + pct + '"></span></div>' +
         '<div class="sb-row"><span>Waiting for supervisor</span><b>' + s.hoursPending + ' hrs</b></div></div>' +
       '<div class="sb-card"><h4>' + icon('file') + 'Requirements</h4><div class="sb-rows">' +
         OJ.requirements.map(function (r) {
-          return '<div class="sb-row"><span>' + r.name + '</span><b>' + (r.status === 'approved' ? 'Done' : r.status === 'review' ? 'In review' : 'To do') + '</b></div>';
+          return '<div class="sb-row"><span>' + esc(r.name) + '</span><b>' + (r.status === 'approved' ? 'Done' : r.status === 'review' ? 'In review' : 'To do') + '</b></div>';
         }).join('') + '</div></div>' +
       '<div class="sb-card"><h4>' + icon('sparkle') + 'What the AI flags mean</h4><div class="sb-rows">' +
         '<div class="sb-row"><span><i class="sb-dot" style="background:var(--sage)"></i>Passed checks</span></div>' +
@@ -51,14 +56,15 @@ function usefulBlock(role) {
       '<div class="sb-card"><h4>' + icon('checkCircle') + 'Waiting for you</h4>' +
         '<div class="sb-big num">' + OJ.pendingLogs.length + '<small>entries</small></div>' +
         '<a class="btn btn--sage btn--sm sb-cta" href="/supervisor/confirm/">Confirm hours</a></div>' +
-      '<div class="sb-card"><h4>' + icon('users') + 'Your trainees</h4><div class="sb-rows">' +
-        OJ.trainees.map(function (t) {
-          return '<div class="sb-row"><span>' + t.name + '</span><b>' + t.hrs + ' h</b></div>';
-        }).join('') + '</div></div>';
+      '<div class="sb-card"><h4>' + icon('users') + 'Your trainees</h4>' +
+        (OJ.trainees.length ? '<div class="sb-rows">' + OJ.trainees.map(function (t) {
+          return '<div class="sb-row"><span>' + esc(t.name) + '</span><b>' + t.hrs + ' h</b></div>';
+        }).join('') + '</div>' : sbEmpty('No trainees assigned yet.')) + '</div>';
   }
   if (role === 'coordinator') {
     const q = OJ.queue, a = OJ.aiStats;
     const count = function (f) { return q.filter(function (x) { return x.flag === f; }).length; };
+    const top = OJ.students.slice().sort(function (x, y) { return y.hrs - x.hrs; }).slice(0, 2);
     return '' +
       '<div class="sb-card"><h4>' + icon('flag') + 'Queue by AI flag</h4><div class="sb-rows">' +
         '<div class="sb-row"><span><i class="sb-dot" style="background:var(--peach)"></i>Needs review</span><b>' + count('flagged') + '</b></div>' +
@@ -66,63 +72,45 @@ function usefulBlock(role) {
         '<div class="sb-row"><span><i class="sb-dot" style="background:#cfc8c0"></i>Other</span><b>' + count('other') + '</b></div>' +
         '<div class="sb-row"><span><i class="sb-dot" style="background:var(--sage)"></i>Passed checks</span><b>' + count('passed') + '</b></div>' +
       '</div></div>' +
-      '<div class="sb-card"><h4>' + icon('chart') + 'AI vs your decisions</h4><div class="sb-rows">' +
-        '<div class="sb-row"><span>Precision</span><b>' + a.precision.toFixed(2) + '</b></div>' +
-        '<div class="sb-row"><span>Recall</span><b>' + a.recall.toFixed(2) + '</b></div>' +
-        '<div class="sb-row"><span>F1-score</span><b>' + a.f1.toFixed(2) + '</b></div>' +
-      '</div></div>' +
-      '<div class="sb-card"><h4>' + icon('clock') + 'Closest to ' + p.requiredHours + ' hours</h4><div class="sb-rows">' +
-        OJ.students.slice().sort(function (x, y) { return y.hrs - x.hrs; }).slice(0, 2).map(function (s) {
-          return '<div class="sb-row"><span>' + s.name + '</span><b>' + s.hrs + ' h</b></div>';
-        }).join('') + '</div></div>';
+      '<div class="sb-card"><h4>' + icon('chart') + 'AI vs your decisions</h4>' +
+        (a.reviewed ? '<div class="sb-rows">' +
+          '<div class="sb-row"><span>Precision</span><b>' + a.precision.toFixed(2) + '</b></div>' +
+          '<div class="sb-row"><span>Recall</span><b>' + a.recall.toFixed(2) + '</b></div>' +
+          '<div class="sb-row"><span>F1-score</span><b>' + a.f1.toFixed(2) + '</b></div></div>'
+          : sbEmpty('Shows up after your first reviews.')) + '</div>' +
+      '<div class="sb-card"><h4>' + icon('clock') + 'Most hours so far</h4>' +
+        (top.length ? '<div class="sb-rows">' + top.map(function (s) {
+          return '<div class="sb-row"><span>' + esc(s.name) + '</span><b>' + s.hrs + ' h</b></div>';
+        }).join('') + '</div>' : sbEmpty('No students in your programs yet.')) + '</div>';
   }
   // admin
   const roles = { Student: 0, 'Host Supervisor': 0, 'OJT Coordinator': 0 };
   OJ.accountList.forEach(function (a) { if (roles[a.role] !== undefined) roles[a.role]++; });
   return '' +
-    '<div class="sb-card"><h4>' + icon('settings') + 'Program settings</h4><div class="sb-rows">' +
-      '<div class="sb-row"><span>Required hours</span><b>' + p.requiredHours + '</b></div>' +
+    '<div class="sb-card"><h4>' + icon('settings') + 'Programs</h4><div class="sb-rows">' +
+      '<div class="sb-row"><span>Programs</span><b>' + OJ.programs.length + '</b></div>' +
       '<div class="sb-row"><span>Requirements</span><b>' + OJ.requirements.length + '</b></div>' +
-      '<div class="sb-row"><span>OJT ends</span><b>Apr 30</b></div>' +
     '</div></div>' +
     '<div class="sb-card"><h4>' + icon('users') + 'Accounts by role</h4><div class="sb-rows">' +
       Object.keys(roles).map(function (r) { return '<div class="sb-row"><span>' + r + '</span><b>' + roles[r] + '</b></div>'; }).join('') +
     '</div><a class="btn btn--sage btn--sm sb-cta" href="/admin-panel/accounts/?new=1">Create account</a></div>';
 }
 
-const NOTIFS = {
-  student: [
-    ['flag', 'var(--peach-30)', 'Week 6 DTR was flagged', 'Supervisor signature field not found. Your coordinator will review it.'],
-    ['checkCircle', 'var(--sage-20)', '15.5 hours confirmed', 'Engr. Dalisay confirmed Dec 8 and Dec 9.'],
-    ['clock', 'var(--forest-10)', '174 hours to go', 'At 8 hours a day, about 22 working days.']
-  ],
-  supervisor: [
-    ['clock', 'var(--peach-30)', '6 entries waiting', 'From 3 trainees this week.'],
-    ['user', 'var(--sage-20)', 'New trainee assigned', 'Rhea Montero starts with you this term.']
-  ],
-  coordinator: [
-    ['flag', 'var(--peach-30)', 'New flagged upload', 'Andrea Villanueva · DTR, Week 6'],
-    ['alert', 'var(--clay-15)', 'Unreadable scan', 'Rhea Montero · CV'],
-    ['chart', 'var(--sage-20)', 'AI accuracy updated', 'F1-score 0.89 across 64 reviews.']
-  ],
-  admin: [
-    ['users', 'var(--sage-20)', '3 accounts created this week', 'All for the 2nd semester.'],
-    ['settings', 'var(--forest-10)', 'Requirement list updated', 'CV, Weekly Report with DTR, Final Report, Certificate of Completion.']
-  ]
-};
+// notifications come with the features that make them (hours, uploads, reviews)
+const NOTIFS = { student: [], supervisor: [], coordinator: [], admin: [] };
 
 function buildShell() {
   const body = document.body;
   const role = body.dataset.role;
   const page = body.dataset.page;
-  const me = OJ.accounts[role];
+  const me = OJ.me;
   if (localStorage.getItem('ojtrack-sb') === '1') body.classList.add('sb-collapsed');
 
   // sidebar
   const nav = NAV[role].map(function (n) {
-    const active = n.page === page || (page === 'review-detail' && n.page === 'review');
+    const active = n.page === page || (page === 'review-detail' && n.page === 'students');
     return '<a class="sb-link' + (active ? ' is-active' : '') + '" href="' + n.href + '"' + (active ? ' aria-current="page"' : '') + ' title="' + n.label + '">' +
-      icon(n.icon) + '<span>' + n.label + '</span>' + (n.count ? '<span class="sb-count">' + n.count + '</span>' : '') + '</a>';
+      icon(n.icon) + '<span>' + n.label + '</span>' + (n.count && n.count() ? '<span class="sb-count">' + n.count() + '</span>' : '') + '</a>';
   }).join('');
 
   document.getElementById('sidebar').innerHTML = '' +
@@ -132,7 +120,7 @@ function buildShell() {
         '<span>OJTrack</span></a>' +
       '<button class="sb-collapse" type="button" aria-label="Collapse sidebar" aria-pressed="' + body.classList.contains('sb-collapsed') + '">' + icon('chevronLeft') + '</button>' +
     '</div>' +
-    '<div class="sb-user"><span class="avatar">' + me.initials + '</span><div class="sb-user-text"><b>' + me.name + '</b><span class="sb-role">' + me.roleLabel + '</span></div></div>' +
+    '<div class="sb-user"><span class="avatar">' + esc(me.initials) + '</span><div class="sb-user-text"><b>' + esc(me.name) + '</b><span class="sb-role">' + esc(me.roleLabel) + '</span></div></div>' +
     '<p class="sb-label">Menu</p>' +
     '<nav class="sb-nav" aria-label="Main">' + nav + '</nav>' +
     '<p class="sb-label sb-useful-label">Useful</p>' +
@@ -144,14 +132,14 @@ function buildShell() {
   // topbar
   const notifs = NOTIFS[role].map(function (n) {
     return '<div class="notif-item"><span class="ni-icon" style="background:' + n[1] + '">' + icon(n[0]) + '</span><div><b>' + n[2] + '</b><small>' + n[3] + '</small></div></div>';
-  }).join('');
+  }).join('') || '<p class="notif-empty">No notifications yet.</p>';
   document.getElementById('topbar').innerHTML = '' +
     '<button class="icon-btn tb-menu" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">' + icon('menu') + '</button>' +
-    '<div class="tb-title"><small>' + me.roleLabel + '</small><h1>' + body.dataset.title + '</h1></div>' +
+    '<div class="tb-title"><small>' + esc(me.roleLabel) + '</small><h1>' + body.dataset.title + '</h1></div>' +
     '<div class="tb-search">' + icon('search') + '<label class="sr-only" for="tb-q">Search</label><input class="input" id="tb-q" type="search" placeholder="Search students, documents…"></div>' +
-    '<div class="notif"><button class="icon-btn" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="notif-panel">' + icon('bell') + '<span class="dot"></span></button>' +
+    '<div class="notif"><button class="icon-btn" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="notif-panel">' + icon('bell') + (NOTIFS[role].length ? '<span class="dot"></span>' : '') + '</button>' +
       '<div class="notif-panel" id="notif-panel"><h2>Notifications</h2>' + notifs + '</div></div>' +
-    '<div class="tb-term"><b>' + OJ.program.term.split(',')[0] + '</b>' + OJ.program.term.split(', ')[1] + '</div>';
+    '<div class="tb-term"><b>School year</b>' + esc(OJ.term.replace('AY ', '')) + '</div>';
 
   // scrim for the mobile drawer
   const scrim = document.createElement('div');
@@ -209,8 +197,9 @@ function wireShell(scrim) {
     o.setAttribute('role', 'status');
     o.innerHTML = '<div class="signout-card"><span class="spinner"></span><b>Signing you out…</b></div>';
     document.body.appendChild(o);
-    sessionStorage.removeItem('ojtrack-role');
-    setTimeout(function () { leaveTo('/'); }, REDUCED ? 100 : 900);
+    // Django ends the session; then back to the landing page
+    const wait = new Promise(function (ok) { setTimeout(ok, REDUCED ? 100 : 700); });
+    Promise.all([api('/logout/'), wait]).then(function () { leaveTo('/'); });
   });
 }
 

@@ -53,9 +53,7 @@
 .eyebrow::before { content: ""; width: 24px; height: 2px; background: var(--sage); border-radius: 2px; }
 .hero h1 { font-size: var(--fs-3xl); max-width: 12ch; }
 .lede { margin-top: 22px; font-size: 1.125rem; color: var(--muted); max-width: 48ch; }
-.demo { margin-top: 34px; }
-.demo-label { font-size: var(--fs-sm); font-weight: 600; margin-bottom: 12px; }
-.demo-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.hero-actions { margin-top: 34px; display: flex; flex-wrap: wrap; gap: 10px; }
 .chip {
   display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px;
   border: 1px solid var(--line); border-radius: var(--r-pill); background: var(--white);
@@ -354,7 +352,7 @@
   .af-body { grid-template-columns: 1fr; }
   .af-side { display: none; }
   .af-row { grid-template-columns: 1fr; }
-  .demo-chips .chip { flex: 1 1 calc(50% - 10px); justify-content: center; }
+  .hero-actions .btn { flex: 1; }
   .close .btn { width: 100%; }
 }
 

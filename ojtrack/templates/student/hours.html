@@ -63,8 +63,8 @@
           <div class="card stat">
             <span class="stat-icon"><i data-icon="clock"></i></span>
             <small>Hours left</small>
-            <b class="num"><span data-count="174">0</span><small>of 486</small></b>
-            <div class="bar bar--sage" style="margin-top:8px"><span data-bar="64"></span></div>
+            <b class="num"><span data-count="{{ oj.student.hoursLeft }}">0</span><small>of {{ oj.program.requiredHours|default:0 }}</small></b>
+            <div class="bar bar--sage" style="margin-top:8px"><span data-bar="{{ oj.student.pct }}"></span></div>
           </div>
           <div class="card">
             <div class="card-head"><div><h3>Before you take the photo</h3></div></div>
@@ -83,7 +83,7 @@
 
       <section class="card">
         <div class="card-head">
-          <div><h3>Your logs</h3><p>December 2026</p></div>
+          <div><h3>Your logs</h3><p>Newest first</p></div>
           <div class="filters" role="group" aria-label="Filter logs">
             <button class="filter" type="button" aria-pressed="true" data-f="all">All</button>
             <button class="filter" type="button" aria-pressed="false" data-f="pending">Waiting</button>
@@ -130,8 +130,8 @@
 {% block page_scripts %}
 <script src="{% static 'js/photo.js' %}"></script>
 <script>
-  const me = OJ.accounts.student;
-  const supervisor = OJ.accounts.supervisor.name.replace(/^Engr\. Marco /, 'Engr. ');
+  const me = OJ.me;
+  const supervisor = me.supervisorName || 'your host supervisor';
   const $ = function (id) { return document.getElementById(id); };
   const todayKey = function () { return new Date().toDateString(); };
 
@@ -139,7 +139,7 @@
   if (location.search.indexOf('reset') > -1) { localStorage.removeItem(SHIFT_KEY); localStorage.removeItem(SENT_KEY); }
 
   /* ---------- log table ---------- */
-  // entries sent from this browser come first, then the sample entries
+  // entries sent from this browser come first, then the ones saved in the database
   function sentRows() {
     return readStore(SENT_KEY, []).filter(function (l) { return l.student === me.name; }).map(function (l) {
       const d = new Date(l.inAt);
@@ -148,10 +148,11 @@
   }
   let logs = sentRows().concat(OJ.hoursLog);
   function row(l) {
-    return '<tr data-s="' + l.status + '"><td class="num" style="white-space:nowrap">' + l.date + '</td><td class="num" style="white-space:nowrap">' + l.in + '</td><td class="num" style="white-space:nowrap">' + l.out + '</td><td class="num"><b>' + l.hrs + '</b></td><td class="task">' + l.task + '</td><td>' + badge(STATUS, l.status) + '</td></tr>';
+    return '<tr data-s="' + l.status + '"><td class="num" style="white-space:nowrap">' + l.date + '</td><td class="num" style="white-space:nowrap">' + l.in + '</td><td class="num" style="white-space:nowrap">' + l.out + '</td><td class="num"><b>' + l.hrs + '</b></td><td class="task">' + esc(l.task) + '</td><td>' + badge(STATUS, l.status) + '</td></tr>';
   }
   function render(filter) {
-    $('log-body').innerHTML = logs.filter(function (l) { return filter === 'all' || l.status === filter; }).map(row).join('');
+    $('log-body').innerHTML = logs.filter(function (l) { return filter === 'all' || l.status === filter; }).map(row).join('') ||
+      '<tr class="empty-row"><td colspan="6">' + (logs.length ? 'No entries with this status.' : 'No logs yet. Time in with a photo to start your first day.') + '</td></tr>';
   }
   render('all');
   document.querySelectorAll('.filter').forEach(function (b) {

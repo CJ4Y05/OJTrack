@@ -9,7 +9,7 @@
 
 {% block content %}
       <div class="page-head">
-        <div><h2>Confirm hours</h2><p id="summary">6 entries waiting · 45.5 hours</p></div>
+        <div><h2>Confirm hours</h2><p id="summary"></p></div>
         <div class="actions">
           <button class="btn" type="button" id="confirm-selected" disabled><i data-icon="check"></i>Confirm selected</button>
         </div>
@@ -87,12 +87,14 @@
 {% block page_scripts %}
 <script src="{% static 'js/photo.js' %}"></script>
 <script>
-  const place = OJ.accounts.supervisor.detail.split(' · ')[1];
   const $ = function (id) { return document.getElementById(id); };
+  // only this supervisor's own trainees
+  const mine = OJ.trainees.map(function (t) { return t.name; });
 
-  // entries a student sent from this browser (with real camera photos) come first
+  // entries your trainees sent from this browser (with real camera photos) come first.
+  // (Hours logging gets its table in iteration 2; until then entries pass through localStorage.)
   function sentEntries() {
-    return readStore(SENT_KEY, []).filter(function (l) { return !l.status; }).map(function (l) {
+    return readStore(SENT_KEY, []).filter(function (l) { return !l.status && mine.indexOf(l.student) > -1; }).map(function (l) {
       return Object.assign({ live: true, date: new Date(l.inAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) }, l);
     });
   }
@@ -100,30 +102,20 @@
   let returning = null, viewing = null;
   const tbody = $('rows');
 
-  function initials(n) { return n.split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2); }
-  // sample entries get a drawn stand-in photo; live entries carry the real one
-  function photos(l) {
-    if (!l.inPhoto) {
-      l.inPhoto = samplePhoto(initials(l.student), 'Time in', l.inAt, l.student, place, '#dcd6cd');
-      l.outPhoto = samplePhoto(initials(l.student), 'Time out', l.outAt, l.student, place, '#d2cdc4');
-    }
-    return l;
-  }
   function times(l) { return fmtTime(new Date(l.inAt)) + ' – ' + fmtTime(new Date(l.outAt)); }
 
   function render() {
     tbody.innerHTML = logs.map(function (l) {
-      photos(l);
       const alt = function (k) { return l.student + ', time-' + k + ' photo'; };
       return '<tr data-id="' + l.id + '">' +
         '<td><label class="sr-only" for="c' + l.id + '">Select entry ' + l.id + '</label><input class="check row-check" type="checkbox" id="c' + l.id + '"></td>' +
-        '<td><span class="who"><span class="avatar avatar--sm avatar--sage">' + initials(l.student) + '</span>' + l.student + '</span></td>' +
+        '<td><span class="who"><span class="avatar avatar--sm avatar--sage">' + esc(initials(l.student)) + '</span>' + esc(l.student) + '</span></td>' +
         '<td><div class="photo-pair">' +
           '<button class="photo-thumb js-photos" type="button" aria-label="Check photos of ' + l.student + ', ' + l.date + '"><img src="' + l.inPhoto + '" alt="' + alt('in') + '"><span>In</span></button>' +
           '<button class="photo-thumb js-photos" type="button" aria-label="Check photos of ' + l.student + ', ' + l.date + '" tabindex="-1"><img src="' + l.outPhoto + '" alt="' + alt('out') + '"><span>Out</span></button>' +
         '</div></td>' +
         '<td class="num" style="white-space:nowrap"><b>' + l.date + '</b><br><span class="hint">' + times(l) + '</span></td>' +
-        '<td class="num"><b>' + l.hrs + '</b></td><td class="task">' + l.task + '</td>' +
+        '<td class="num"><b>' + l.hrs + '</b></td><td class="task">' + esc(l.task) + '</td>' +
         '<td><div class="row-actions">' +
           '<button class="btn btn--sm btn--sage js-ok" type="button"><i data-icon="check"></i>Confirm</button>' +
           '<button class="btn btn--sm btn--ghost js-return" type="button"><i data-icon="return"></i>Return</button>' +

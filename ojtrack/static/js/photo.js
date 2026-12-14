@@ -18,12 +18,7 @@ const PHOTO_W = 640, PHOTO_H = 480;
 const SHIFT_KEY = 'ojt-shift';      // today's open shift (time in done, time out not yet)
 const SENT_KEY = 'ojt-sent-logs';   // entries sent to the supervisor from this browser
 
-function readStore(key, fallback) {
-  try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch (e) { return fallback; }
-}
-function writeStore(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; }
-}
+// readStore() and writeStore() live in data.js
 
 // "8:02 AM" and "Sat, Dec 13, 2026"
 function fmtTime(d, seconds) {
@@ -75,27 +70,6 @@ function captureStamped(video, label, when, name, place) {
   ctx.translate(PHOTO_W, 0); ctx.scale(-1, 1); // mirror, same as the preview the student sees
   ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, PHOTO_W, PHOTO_H);
   ctx.restore();
-  drawStamp(ctx, label, when, name, place);
-  return c.toDataURL('image/jpeg', 0.8);
-}
-
-// Sample photos for the made-up entries in data.js (the prototype has no real faces).
-// A real entry always carries the camera photo instead.
-function samplePhoto(initials, label, when, name, place, tone) {
-  const c = document.createElement('canvas');
-  c.width = PHOTO_W; c.height = PHOTO_H;
-  const ctx = c.getContext('2d');
-  const g = ctx.createLinearGradient(0, 0, 0, PHOTO_H);
-  g.addColorStop(0, tone || '#d9d4cc'); g.addColorStop(1, '#bfb8ae');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, PHOTO_W, PHOTO_H);
-  ctx.fillStyle = 'rgba(28, 53, 45, .08)';   // office wall panel lines
-  for (let x = 40; x < PHOTO_W; x += 120) ctx.fillRect(x, 0, 2, PHOTO_H);
-  ctx.fillStyle = '#8d9a95';                  // head and shoulders
-  ctx.beginPath(); ctx.arc(PHOTO_W / 2, 180, 74, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(PHOTO_W / 2, 420, 170, 140, 0, Math.PI, 0); ctx.fill();
-  ctx.fillStyle = '#F9F6F3';
-  ctx.font = '600 44px Fraunces, Georgia, serif';
-  ctx.textAlign = 'center'; ctx.fillText(initials, PHOTO_W / 2, 196); ctx.textAlign = 'left';
   drawStamp(ctx, label, when, name, place);
   return c.toDataURL('image/jpeg', 0.8);
 }
@@ -153,8 +127,7 @@ const Camera = (function () {
     const v = $('cam-video');
     if (!v.videoWidth) return;
     const at = new Date().toISOString(); // Django: replaced by the server time on save
-    const acc = OJ.accounts.student;
-    shot = { at: at, photo: captureStamped(v, label, at, acc.name, acc.detail.split(' · ')[1]) };
+    shot = { at: at, photo: captureStamped(v, label, at, OJ.me.name, OJ.me.company || '') };
     $('cam-shot').src = shot.photo;
     $('cam-flash').classList.remove('is-on'); void $('cam-flash').offsetWidth; $('cam-flash').classList.add('is-on');
     show('shot');

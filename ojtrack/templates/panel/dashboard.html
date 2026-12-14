@@ -9,41 +9,31 @@
 {% block content %}
       <section class="card hero-card" aria-labelledby="hello">
         <div class="big-ring">
-          <svg class="ring" viewBox="0 0 120 120" data-ring="92" aria-hidden="true">
+          <svg class="ring" viewBox="0 0 120 120" data-ring="0" id="active-ring" aria-hidden="true">
             <circle class="ring-track" cx="60" cy="60" r="52"/>
             <circle class="ring-fill" cx="60" cy="60" r="52"/>
           </svg>
-          <div class="big-ring-label"><b class="num" data-count="45">0</b><small>of 49 accounts active</small></div>
+          <div class="big-ring-label"><b class="num" id="active-count" data-count="0">0</b><small id="active-of">accounts active</small></div>
         </div>
         <div>
-          <h2 id="hello">Good morning, Ramon.</h2>
-          <p>The 2nd semester program is set: 486 required hours, four requirements, OJT ends April 30. Four accounts are inactive and could be archived.</p>
+          <h2 id="hello">Hi, {{ oj.me.firstName }}.</h2>
+          <p id="hello-text"></p>
           <div class="actions">
             <a class="btn btn--sage" href="{% url 'admin_accounts' %}?new=1"><i data-icon="plus"></i>Create account</a>
-            <a class="btn btn--light" href="{% url 'admin_program' %}"><i data-icon="settings"></i>Program settings</a>
+            <a class="btn btn--light" href="{% url 'admin_program' %}"><i data-icon="settings"></i>Programs</a>
           </div>
         </div>
       </section>
 
-      <div class="grid g-4" data-stagger>
-        <div class="card stat"><span class="stat-icon"><i data-icon="user"></i></span><small>Students</small><b class="num"><span data-count="38">0</span></b><span class="hint">BSIT 4th year</span></div>
-        <div class="card stat"><span class="stat-icon stat-icon--peach"><i data-icon="building"></i></span><small>Host supervisors</small><b class="num"><span data-count="9">0</span></b><span class="hint">One per host office</span></div>
-        <div class="card stat"><span class="stat-icon stat-icon--forest"><i data-icon="checkCircle"></i></span><small>Coordinators</small><b class="num"><span data-count="2">0</span></b><span class="hint">CBIT</span></div>
-        <div class="card stat"><span class="stat-icon stat-icon--clay"><i data-icon="lock"></i></span><small>Inactive</small><b class="num"><span data-count="4">0</span></b><span class="hint">No sign-in for 14+ days</span></div>
-      </div>
+      <div class="grid g-4" data-stagger id="role-stats"></div>
 
       <div class="grid g-main">
         <section class="card">
-          <div class="card-head"><div><h3>Recent activity</h3><p>Account and settings changes</p></div><a class="link" href="{% url 'admin_accounts' %}">All accounts</a></div>
-          <div class="list">
-            <div class="list-item"><span class="li-icon" style="background:var(--sage-20);color:#4a5636"><i data-icon="plus"></i></span><div class="list-main"><b>Account created: Rhea Montero</b><small>Student · Dec 10</small></div></div>
-            <div class="list-item"><span class="li-icon" style="background:var(--forest-10)"><i data-icon="file"></i></span><div class="list-main"><b>Requirement list updated</b><small>4 requirements, no deadlines · Dec 8</small></div></div>
-            <div class="list-item"><span class="li-icon" style="background:var(--clay-15);color:#8a3420"><i data-icon="lock"></i></span><div class="list-main"><b>Account deactivated: Ana Cuarteros</b><small>Host Supervisor · Nov 28</small></div></div>
-            <div class="list-item"><span class="li-icon" style="background:var(--peach-30);color:var(--peach-dark)"><i data-icon="settings"></i></span><div class="list-main"><b>Required hours set to 486</b><small>BS Information Technology · Nov 3</small></div></div>
-          </div>
+          <div class="card-head"><div><h3>Programs</h3><p>Each program's coordinator and required hours</p></div><a class="link" href="{% url 'admin_program' %}">All programs</a></div>
+          <div class="list" id="programs"></div>
         </section>
         <section class="card">
-          <div class="card-head"><div><h3>Requirements</h3><p>No deadlines. Students finish their hours.</p></div><a class="link" href="{% url 'admin_program' %}">Edit</a></div>
+          <div class="card-head"><div><h3>Requirements</h3><p>Shared by every program. No deadlines.</p></div></div>
           <div class="list" id="reqs"></div>
         </section>
       </div>
@@ -51,8 +41,39 @@
 
 {% block page_scripts %}
 <script>
+  const all = OJ.accountList;
+  const count = function (role) { return all.filter(function (a) { return a.role === role; }).length; };
+  const active = all.filter(function (a) { return a.status === 'Active'; }).length;
+  const inactive = all.length - active;
+
+  // the ring and the greeting
+  document.getElementById('active-ring').dataset.ring = all.length ? Math.round(active / all.length * 100) : 0;
+  document.getElementById('active-count').dataset.count = active;
+  document.getElementById('active-of').textContent = 'of ' + all.length + ' accounts active';
+  document.getElementById('hello-text').textContent = !OJ.programs.length
+    ? 'Start with the programs: add each one and pick its OJT coordinator. Then create the accounts for students and host supervisors.'
+    : !all.length ? 'Your programs are set. Next, create the accounts: coordinators, host supervisors, then students.'
+    : OJ.programs.length + ' program' + (OJ.programs.length > 1 ? 's' : '') + ' and ' + all.length + ' account' + (all.length > 1 ? 's' : '') + ' so far.' +
+      (inactive ? ' ' + inactive + ' account' + (inactive > 1 ? 's are' : ' is') + ' inactive.' : '');
+
+  // one card per role
+  document.getElementById('role-stats').innerHTML = [
+    ['user', '', 'Students', count('Student'), 'In ' + OJ.programs.length + ' program' + (OJ.programs.length === 1 ? '' : 's')],
+    ['building', 'stat-icon--peach', 'Host supervisors', count('Host Supervisor'), 'One per host office'],
+    ['checkCircle', 'stat-icon--forest', 'Coordinators', count('OJT Coordinator'), 'CBIT'],
+    ['lock', 'stat-icon--clay', 'Inactive', inactive, 'Cannot sign in']
+  ].map(function (c) {
+    return '<div class="card stat"><span class="stat-icon ' + c[1] + '">' + icon(c[0]) + '</span><small>' + c[2] + '</small><b class="num"><span data-count="' + c[3] + '">0</span></b><span class="hint">' + c[4] + '</span></div>';
+  }).join('');
+
+  document.getElementById('programs').innerHTML = OJ.programs.map(function (p) {
+    const c = findAccount(p.coordinator);
+    return '<a class="list-item" href="{% url 'admin_program' %}#' + encodeURIComponent(p.code) + '" style="text-decoration:none"><span class="code-tag">' + esc(p.code) + '</span>' +
+      '<div class="list-main"><b>' + esc(p.name) + '</b><small>' + (c ? esc(c.name) : 'No coordinator yet') + ' · ' + p.hours + ' hours</small></div></a>';
+  }).join('') || '<div class="empty-note">' + icon('settings') + '<span>No programs yet. Add the first one in Programs.</span></div>';
+
   document.getElementById('reqs').innerHTML = OJ.requirements.map(function (r) {
-    return '<div class="list-item"><span class="li-icon"><i data-icon="file"></i></span><div class="list-main"><b>' + r.name + '</b><small>AI checks: ' + r.checks + '</small></div></div>';
+    return '<div class="list-item"><span class="li-icon">' + icon('file') + '</span><div class="list-main"><b>' + esc(r.name) + '</b><small>AI checks: ' + esc(r.checks) + '</small></div></div>';
   }).join('');
 </script>
 {% endblock %}

@@ -4,6 +4,7 @@
 {# A page sets role, page and page_title, then fills "content".     #}
 {# js/app.js still draws the sidebar and topbar into the empty      #}
 {# <aside> and <header> below, using data-role / data-page.         #}
+{# The view passes `oj` (the signed-in person's data) to the page.  #}
 
 {% block extra_css %}<link rel="stylesheet" href="{% static 'css/app.css' %}">{% endblock %}
 
@@ -24,6 +25,9 @@
 {% endblock %}
 
 {% block scripts %}
+{# the page's data from the database (core/pagedata.py); data.js reads it into OJ #}
+{{ oj|json_script:"oj-data" }}
+<meta name="csrf-token" content="{{ csrf_token }}">
 <script src="{% static 'js/icons.js' %}"></script>
 <script src="{% static 'js/data.js' %}"></script>
 <script src="{% static 'js/motion.js' %}"></script>

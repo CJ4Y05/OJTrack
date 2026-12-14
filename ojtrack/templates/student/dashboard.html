@@ -7,20 +7,27 @@
 {% block page_title %}Dashboard{% endblock %}
 
 {% block content %}
+{% with st=oj.student prog=oj.program %}
       <section class="card hero-card" aria-labelledby="hello">
         <div class="big-ring">
-          <svg class="ring" viewBox="0 0 120 120" data-ring="64" aria-hidden="true">
+          <svg class="ring" viewBox="0 0 120 120" data-ring="{{ st.pct }}" aria-hidden="true">
             <circle class="ring-track" cx="60" cy="60" r="52"/>
             <circle class="ring-fill" cx="60" cy="60" r="52"/>
           </svg>
-          <div class="big-ring-label"><b class="num" data-count="312">0</b><small>of 486 hours</small></div>
+          <div class="big-ring-label"><b class="num" data-count="{{ st.hoursDone }}">0</b><small>of {{ prog.requiredHours|default:0 }} hours</small></div>
         </div>
         <div>
-          <h2 id="hello">Good morning, Andrea.</h2>
-          <p>You're 64% of the way there. At 8 hours a day you finish in about 22 working days, well before the April 30 end date.</p>
+          <h2 id="hello">Hi, {{ oj.me.firstName }}.</h2>
+          {% if not prog %}
+          <p>You're not in a program yet. Ask your admin to set your program, so your required hours show here.</p>
+          {% elif st.hoursDone %}
+          <p>You're {{ st.pct }}% of the way there. At 8 hours a day you need about {{ st.daysLeft }} more working day{{ st.daysLeft|pluralize }}. OJT ends {{ prog.endDate }}.</p>
+          {% else %}
+          <p>Your {{ prog.code }} OJT needs {{ prog.requiredHours }} hours, about {{ st.daysLeft }} working days at 8 hours a day. Time in each day with a photo; your hours count once your host supervisor confirms them.</p>
+          {% endif %}
           <div class="actions">
             <a class="btn btn--sage" href="{% url 'student_hours' %}"><i data-icon="plus"></i>Time in for today</a>
-            <a class="btn btn--light" href="{% url 'student_requirements' %}"><i data-icon="upload"></i>Upload a requirement</a>
+            <a class="btn btn--light" href="{% url 'student_requirements' %}"><i data-icon="file"></i>See requirements</a>
           </div>
         </div>
       </section>
@@ -29,25 +36,25 @@
         <div class="card stat">
           <span class="stat-icon"><i data-icon="checkCircle"></i></span>
           <small>Confirmed hours</small>
-          <b class="num"><span data-count="312">0</span><small>hrs</small></b>
-          <span class="trend">+15.5 confirmed this week</span>
+          <b class="num"><span data-count="{{ st.hoursDone }}">0</span><small>hrs</small></b>
+          <span class="hint">{{ st.hoursLeft }} to go</span>
         </div>
         <div class="card stat">
           <span class="stat-icon stat-icon--forest"><i data-icon="clock"></i></span>
           <small>Waiting for supervisor</small>
-          <b class="num"><span data-count="16">0</span><small>hrs</small></b>
-          <span class="hint">2 entries from Dec 10-11</span>
+          <b class="num"><span data-count="{{ st.hoursPending }}">0</span><small>hrs</small></b>
+          <span class="hint">{{ st.pendingEntries }} entr{{ st.pendingEntries|pluralize:"y,ies" }}</span>
         </div>
         <div class="card stat">
           <span class="stat-icon"><i data-icon="file"></i></span>
           <small>Requirements approved</small>
-          <b class="num"><span data-count="1">0</span><small>of 4</small></b>
-          <span class="hint">1 with coordinator</span>
+          <b class="num"><span data-count="{{ st.approved }}">0</span><small>of {{ oj.requirements|length }}</small></b>
+          <span class="hint">{{ st.inReview }} with coordinator</span>
         </div>
         <div class="card stat">
           <span class="stat-icon stat-icon--peach"><i data-icon="flag"></i></span>
           <small>Flagged by AI</small>
-          <b class="num"><span data-count="1">0</span><small>upload</small></b>
+          <b class="num"><span data-count="{{ st.flagged }}">0</span><small>upload{{ st.flagged|pluralize }}</small></b>
           <span class="hint">Coordinator will decide</span>
         </div>
       </div>
@@ -63,22 +70,18 @@
 
         <section class="card">
           <div class="card-head"><div><h3>Recent activity</h3><p>Updates on your hours and uploads</p></div></div>
-          <div class="list">
-            <div class="list-item"><span class="li-icon" style="background:var(--peach-30);color:var(--peach-dark)"><i data-icon="flag"></i></span><div class="list-main"><b>Week 6 DTR flagged</b><small>AI: supervisor signature field not found · Dec 11</small></div></div>
-            <div class="list-item"><span class="li-icon" style="background:var(--sage-20);color:#4a5636"><i data-icon="checkCircle"></i></span><div class="list-main"><b>7.5 hours confirmed</b><small>Engr. Dalisay · Dec 9</small></div></div>
-            <div class="list-item"><span class="li-icon" style="background:var(--clay-15);color:#8a3420"><i data-icon="return"></i></span><div class="list-main"><b>Dec 4 entry returned</b><small>"Please add time out" · Dec 5</small></div></div>
-            <div class="list-item"><span class="li-icon" style="background:var(--sage-20);color:#4a5636"><i data-icon="file"></i></span><div class="list-main"><b>Week 5 report approved</b><small>Prof. Abellana · Dec 7</small></div></div>
-          </div>
+          <div class="empty-note"><i data-icon="clock"></i><span>Nothing yet. Confirmed hours and coordinator decisions show up here.</span></div>
         </section>
       </div>
 
       <section>
         <div class="page-head" style="margin-bottom:16px">
-          <div><h2>Requirements</h2><p>Four documents for this program. Your coordinator approves each one.</p></div>
+          <div><h2>Requirements</h2><p>{{ oj.requirements|length }} documents for every program. Your coordinator approves each one.</p></div>
           <a class="btn btn--ghost" href="{% url 'student_requirements' %}">Open requirements <i data-icon="arrow"></i></a>
         </div>
         <div class="grid g-3" id="req-grid" data-stagger></div>
       </section>
+{% endwith %}
 {% endblock %}
 
 {% block page_scripts %}
@@ -91,8 +94,8 @@
   // requirement cards
   document.getElementById('req-grid').innerHTML = OJ.requirements.map(function (r) {
     return '<a class="card req-card' + (r.ai === 'flagged' ? ' is-flag' : '') + '" href="{% url 'student_requirements' %}">' +
-      '<div class="req-top"><h3>' + r.name + '</h3>' + badge(STATUS, r.status) + '</div>' +
-      '<p>' + r.note + '</p>' +
+      '<div class="req-top"><h3>' + esc(r.name) + '</h3>' + badge(STATUS, r.status) + '</div>' +
+      '<p>' + esc(r.note) + '</p>' +
       '<div class="req-meta"><span>' + (r.status === 'approved' ? 'Completed' : 'No deadline') + '</span>' + (r.ai ? badge(FLAG, r.ai) : '') + '</div></a>';
   }).join('');
 </script>

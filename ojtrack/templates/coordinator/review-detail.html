@@ -1,116 +1,24 @@
 {% extends 'app_base.html' %}
 
-{% block title %}Review S-1042 · OJT Coordinator · OJTrack{% endblock %}
+{% block title %}Review upload · OJT Coordinator · OJTrack{% endblock %}
 {% block description %}Review one uploaded document with the AI pre-check result beside it, then make the final decision.{% endblock %}
 {% block role %}coordinator{% endblock %}
 {% block page %}review-detail{% endblock %}
 {% block page_title %}Review upload{% endblock %}
 
 {% block content %}
+      {# One Submission with its AI_Validation beside it, and the coordinator's Coord_Review.     #}
+      {# It fills in with iteration 4 (AI verification and coordinator review). Until then there #}
+      {# are no uploads, so the page says so.                                                    #}
       <div class="page-head">
         <div>
-          <a class="link" href="{% url 'coordinator_review' %}" style="font-size:var(--fs-sm)">← Back to queue</a>
-          <h2 style="margin-top:8px">DTR, Week 6 · Andrea Villanueva</h2>
-          <p>Upload S-1042 · Dec 11, 2:14 PM · dtr-week6.jpg · sent with Weekly Report S-1043 (passed the AI check)</p>
+          <a class="link" href="{% url 'coordinator_students' %}" style="font-size:var(--fs-sm)">← Back to student folders</a>
+          <h2 style="margin-top:8px">Review upload</h2>
+          <p>Open an upload from a student's folder to see it here, with the AI pre-check notes beside it. You make the final decision; the AI only flags.</p>
         </div>
-        <span class="badge badge--flag" id="state-badge">Needs review</span>
       </div>
 
-      <div class="grid g-main">
-        <section class="doc-view" aria-label="Uploaded document">
-          <div class="doc-paper">
-            <h4>DAILY TIME RECORD</h4>
-            <mark>December 7-11, 2026</mark>
-            <p>Trainee: <mark>Andrea Villanueva</mark>, BSIT 4-A · Riverbend Digital Office</p>
-            <div class="ln" style="width:40%;margin-bottom:12px"></div>
-            <p class="num">Mon Dec 7 · 7:58 AM to 5:00 PM · 8 h</p>
-            <p class="num">Tue Dec 8 · 7:58 AM to 5:00 PM · 8 h</p>
-            <p class="num">Wed Dec 9 · 8:04 AM to 4:36 PM · 7.5 h</p>
-            <p class="num">Thu Dec 10 · 8:02 AM to 5:01 PM · 8 h</p>
-            <p class="num">Fri Dec 11 · 7:56 AM to 4:58 PM · 8 h</p>
-            <p style="margin-top:8px">Total: 39.5 hours</p>
-            <p style="margin-top:8px">Verified by host supervisor:</p>
-            <div class="missing">Supervisor signature field not found</div>
-          </div>
-        </section>
-
-        <aside class="grid" style="align-content:start">
-          <section class="card">
-            <div class="card-head"><div><h3>AI pre-check</h3><p>Notes only. You make the decision.</p></div><span class="badge badge--flag">Needs review</span></div>
-            <p class="hint" style="margin-bottom:6px">Document type</p>
-            <div class="conf" style="margin-bottom:18px">
-              <b style="font-size:var(--fs-sm);white-space:nowrap">DTR</b>
-              <div class="bar bar--sage"><span data-bar="91"></span></div>
-              <b class="num" style="font-size:var(--fs-sm)">91%</b>
-            </div>
-            <p class="hint" style="margin-bottom:8px">Required items</p>
-            <ul class="check-list">
-              <li class="ok"><i data-icon="check"></i>Student name found</li>
-              <li class="ok"><i data-icon="check"></i>Dates and times found</li>
-              <li class="miss"><i data-icon="x"></i>Supervisor signature field not found</li>
-            </ul>
-            <p class="hint" style="margin-top:14px">OCR read 214 words · confidence 88%</p>
-          </section>
-
-          <section class="card" aria-labelledby="dec-title">
-            <div class="card-head"><div><h3 id="dec-title">Your decision</h3><p>Recorded as Coord_Review with your name</p></div></div>
-            <div class="decision" id="decision">
-              <button class="btn btn--sage" type="button" data-d="approve"><i data-icon="checkCircle"></i>Approve</button>
-              <button class="btn btn--ghost" type="button" data-d="resubmit"><i data-icon="upload"></i>Ask for a new upload</button>
-              <button class="btn btn--danger" type="button" data-d="reject"><i data-icon="x"></i>Reject</button>
-            </div>
-            <div class="field" style="margin-top:14px">
-              <label for="note">Note to the student (optional)</label>
-              <textarea class="textarea" id="note" placeholder="e.g. Please have your host supervisor sign the DTR and upload it again."></textarea>
-            </div>
-          </section>
-        </aside>
-      </div>
-{% endblock %}
-
-{% block modals %}
-<!-- confirm decision -->
-<div class="modal" id="dec-modal" role="dialog" aria-modal="true" aria-labelledby="dm-title" hidden>
-  <div class="modal-card">
-    <div class="modal-head">
-      <h2 id="dm-title">Approve this document?</h2>
-      <button class="icon-btn" type="button" data-close aria-label="Close"><i data-icon="x"></i></button>
-    </div>
-    <p id="dm-text">The AI flagged a missing signature field. You're approving it anyway, so it will count as a disagreement in the AI accuracy numbers.</p>
-    <div class="modal-actions">
-      <button class="btn btn--ghost" type="button" data-close>Cancel</button>
-      <button class="btn" type="button" id="dm-go">Yes, approve</button>
-    </div>
-  </div>
-</div>
-{% endblock %}
-
-{% block page_scripts %}
-<script>
-  const TEXT = {
-    approve:  ['Approve this document?', 'The AI flagged a missing signature field. If you approve it anyway, it counts as a disagreement in the AI accuracy numbers.', 'Yes, approve', 'Approved', 'ok'],
-    resubmit: ['Ask for a new upload?', 'Andrea will be told to upload the Week 6 DTR again, with your note.', 'Send request', 'New upload requested', 'wait'],
-    reject:   ['Reject this document?', 'Andrea will see it as rejected, with your note, and can upload a different file.', 'Yes, reject', 'Rejected', 'bad']
-  };
-  let choice = null;
-  document.getElementById('decision').addEventListener('click', function (e) {
-    const b = e.target.closest('[data-d]'); if (!b) return;
-    choice = b.dataset.d;
-    document.getElementById('dm-title').textContent = TEXT[choice][0];
-    document.getElementById('dm-text').textContent = TEXT[choice][1];
-    document.getElementById('dm-go').textContent = TEXT[choice][2];
-    openModal('dec-modal');
-  });
-  document.getElementById('dm-go').addEventListener('click', function () {
-    closeModal(document.getElementById('dec-modal'));
-    const t = TEXT[choice];
-    const badgeEl = document.getElementById('state-badge');
-    badgeEl.className = 'badge badge--' + t[4];
-    badgeEl.textContent = t[3];
-    badgeEl.animate([{ transform: 'scale(.7)', opacity: 0 }, { transform: 'scale(1.08)' }, { transform: 'none', opacity: 1 }], { duration: 480, easing: 'ease-out' });
-    document.querySelectorAll('#decision .btn').forEach(function (x) { x.disabled = true; });
-    toast(t[3] + '. Andrea has been notified.');
-    setTimeout(function () { leaveTo('{% url 'coordinator_review' %}'); }, 2200);
-  });
-</script>
+      <section class="card">
+        <div class="empty-note"><i data-icon="file"></i><span>No uploads to review yet. When students upload their requirements, each one waits in their folder after the AI pre-check.</span></div>
+      </section>
 {% endblock %}

@@ -22,7 +22,7 @@
       <section class="card">
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
+            <thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Assigned to</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
             <tbody id="rows"></tbody>
           </table>
         </div>
@@ -49,37 +49,110 @@
         <select class="select" id="n-role">
           <option>Student</option><option>Host Supervisor</option><option>OJT Coordinator</option>
         </select>
+        <p class="field-error"></p>
       </div>
       <div class="field">
         <label for="n-user">Username</label>
-        <input class="input" id="n-user" autocomplete="off">
+        <input class="input" id="n-user" autocomplete="off" spellcheck="false">
         <p class="field-error" id="n-user-error"></p>
       </div>
-      <div class="field full" id="n-extra-wrap">
-        <label for="n-extra">Program</label>
-        <select class="select" id="n-extra"><option>BS Information Technology</option></select>
+      <!-- these change with the role (data-for = the role that sees them) -->
+      <div class="field" data-for="Student">
+        <label for="n-program">Program</label>
+        <select class="select" id="n-program"></select>
+        <p class="hint" id="n-program-hint"></p>
+        <p class="field-error" id="n-program-error"></p>
       </div>
-      <div class="modal-actions full" style="margin-top:4px">
+      <div class="field" data-for="Student">
+        <label for="n-sup">Host supervisor</label>
+        <select class="select" id="n-sup"></select>
+        <p class="hint" id="n-sup-hint"></p>
+        <p class="field-error" id="n-sup-error"></p>
+      </div>
+      <div class="field full" data-for="Host Supervisor" hidden>
+        <label for="n-company">Host office</label>
+        <input class="input" id="n-company" list="n-companies" autocomplete="off">
+        <datalist id="n-companies"></datalist>
+        <p class="field-error" id="n-company-error"></p>
+      </div>
+      <div class="callout full" data-for="OJT Coordinator" hidden><i data-icon="info"></i><div>A coordinator gets students through their programs. After creating the account, pick their programs in <a class="link" href="{% url 'admin_program' %}">Programs</a>.</div></div>
+      <div class="field full">
+        <label for="n-pass">Temporary password</label>
+        <div class="input-row">
+          <input class="input input--code" id="n-pass" readonly autocomplete="off" spellcheck="false" aria-describedby="n-pass-hint">
+          <button class="btn btn--ghost" type="button" id="n-pass-new"><i data-icon="refresh"></i>New password</button>
+          <button class="btn btn--ghost btn-copy" type="button" id="n-pass-copy"><i data-icon="copy"></i><span>Copy</span></button>
+        </div>
+        <p class="hint" id="n-pass-hint">Made at random. Give it to the person; they change it on first sign-in.</p>
+      </div>
+      <div class="modal-actions full" style="margin-top:16px">
         <button class="btn btn--ghost" type="button" data-close>Cancel</button>
         <button class="btn" type="submit"><i data-icon="plus"></i>Create account</button>
       </div>
     </form>
   </div>
 </div>
+
+<div class="modal" id="del-modal" role="dialog" aria-modal="true" aria-labelledby="del-title" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <div><h2 id="del-title">Delete account</h2><p class="hint" style="margin-top:6px" id="del-sub"></p></div>
+      <button class="icon-btn" type="button" data-close aria-label="Close"><i data-icon="x"></i></button>
+    </div>
+    <div class="callout callout--peach"><i data-icon="alert"></i><div id="del-what"></div></div>
+    <div class="modal-actions">
+      <button class="btn btn--ghost" type="button" data-close>Keep the account</button>
+      <button class="btn btn--danger" type="button" id="del-go"><i data-icon="trash"></i>Delete for good</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="cred-modal" role="dialog" aria-modal="true" aria-labelledby="cr-title" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <div><h2 id="cr-title">Account created</h2><p class="hint" style="margin-top:6px" id="cr-lead"></p></div>
+      <button class="icon-btn" type="button" data-close aria-label="Close"><i data-icon="x"></i></button>
+    </div>
+    <div class="cred">
+      <div class="cred-line"><span>Username</span><b id="cr-user"></b><button class="btn btn--sm btn--ghost btn-copy" type="button" data-copy="cr-user" aria-label="Copy the username"><i data-icon="copy"></i><span>Copy</span></button></div>
+      <div class="cred-line"><span>Password</span><b id="cr-pass"></b><button class="btn btn--sm btn--ghost btn-copy" type="button" data-copy="cr-pass" aria-label="Copy the password"><i data-icon="copy"></i><span>Copy</span></button></div>
+    </div>
+    <div class="callout callout--peach" style="margin-top:16px"><i data-icon="lock"></i><div>This password is shown only now. Hand it over in person, not in a group chat. If it gets lost, use Reset password.</div></div>
+    <div class="modal-actions">
+      <button class="btn btn--ghost btn-copy" type="button" id="cr-copy-both"><i data-icon="copy"></i><span>Copy both</span></button>
+      <button class="btn" type="button" data-close><i data-icon="check"></i>Done</button>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block page_scripts %}
 <script>
-  const list = OJ.accountList.slice();
+  const list = OJ.accountList;   // from the database; new accounts are added to it after the server saves them
   let filter = 'all';
+  const $ = function (id) { return document.getElementById(id); };
+
+  // who or what each account is linked to
+  function assigned(a) {
+    if (a.role === 'Student') {
+      const s = findAccount(a.supervisor);
+      return '<span class="code-tag code-tag--sm">' + esc(a.program || '?') + '</span>' + (s ? esc(s.name) : '<span class="hint">No supervisor</span>');
+    }
+    if (a.role === 'Host Supervisor') return esc(a.company || '');
+    const progs = OJ.programs.filter(function (p) { return p.coordinator === a.user; });
+    return progs.length
+      ? progs.map(function (p) { return '<span class="code-tag code-tag--sm">' + esc(p.code) + '</span>'; }).join('')
+      : '<span class="badge badge--flag">No program yet</span>';
+  }
   function render(highlight) {
     document.getElementById('rows').innerHTML = list.filter(function (a) { return filter === 'all' || a.role === filter; }).map(function (a, i) {
-      const ini = a.name.replace(/^(Engr\.|Prof\.)\s/, '').split(' ').map(function (w) { return w[0]; }).join('').slice(0, 2);
-      return '<tr' + (highlight && i === 0 ? ' class="is-new"' : '') + '><td><span class="who"><span class="avatar avatar--sm' + (a.role === 'Student' ? ' avatar--sage' : '') + '">' + ini + '</span>' + a.name + '</span></td>' +
-        '<td class="num">' + a.user + '</td><td>' + a.role + '</td>' +
+      return '<tr' + (highlight && i === 0 ? ' class="is-new"' : '') + '><td><span class="who"><span class="avatar avatar--sm' + (a.role === 'Student' ? ' avatar--sage' : '') + '">' + esc(initials(a.name)) + '</span>' + esc(a.name) + '</span></td>' +
+        '<td class="num">' + esc(a.user) + '</td><td>' + a.role + '</td>' +
+        '<td><span class="assigned">' + assigned(a) + '</span></td>' +
         '<td><span class="badge badge--' + (a.status === 'Active' ? 'ok' : 'wait') + '">' + a.status + '</span></td>' +
         '<td class="hint">' + a.last + '</td>' +
-        '<td><div class="row-actions"><button class="btn btn--sm btn--ghost js-reset" type="button">Reset password</button></div></td></tr>';
+        '<td><div class="row-actions"><button class="btn btn--sm btn--ghost js-reset" type="button" data-user="' + esc(a.user) + '">Reset password</button>' +
+        '<button class="btn btn--sm btn--danger js-delete" type="button" data-user="' + esc(a.user) + '" aria-label="Delete ' + esc(a.name) + '">' + icon('trash') + 'Delete</button></div></td></tr>';
     }).join('');
     const n = document.querySelector('tr.is-new');
     if (n) { n.style.background = 'var(--sage-20)'; n.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'ease-out' }); setTimeout(function () { n.style.transition = 'background-color 1s'; n.style.background = ''; }, 1400); }
@@ -92,39 +165,225 @@
     b.setAttribute('aria-pressed', 'true');
     filter = b.dataset.f; render();
   });
-  document.getElementById('rows').addEventListener('click', function (e) {
-    if (e.target.closest('.js-reset')) toast('A temporary password was created for this account.', 'lock');
+  // ---- temporary passwords ----
+  // Letters and digits that can't be mixed up when read aloud (no 0/O, 1/l/I),
+  // in three groups of four: e.g. "Kp7m-Qx4z-Ra9t".
+  const LOWER = 'abcdefghijkmnpqrstuvwxyz', UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ', DIGITS = '23456789';
+  function pick(set) {
+    const n = new Uint32Array(1);
+    crypto.getRandomValues(n);            // the browser's secure random numbers, not Math.random()
+    return set[n[0] % set.length];
+  }
+  function makePassword() {
+    const all = LOWER + UPPER + DIGITS;
+    let chars;
+    do {
+      chars = [];
+      for (let i = 0; i < 12; i++) chars.push(pick(all));
+    } while (!/[a-z]/.test(chars.join('')) || !/[A-Z]/.test(chars.join('')) || !/[2-9]/.test(chars.join('')));
+    return chars.join('').match(/.{4}/g).join('-');
+  }
+  // copy, then the button itself says "Copied" with a check for a moment
+  function copyText(text, btn) {
+    navigator.clipboard.writeText(text).then(function () {
+      const label = btn.querySelector('span'), was = label.textContent;
+      btn.classList.add('is-done');
+      btn.querySelector('svg').outerHTML = icon('check');
+      label.textContent = 'Copied';
+      clearTimeout(btn._t);
+      btn._t = setTimeout(function () {
+        btn.classList.remove('is-done');
+        btn.querySelector('svg').outerHTML = icon('copy');
+        label.textContent = was;
+      }, 1600);
+    }).catch(function () { toast('Copy failed. Select the text and copy it by hand.', 'alert'); });
+  }
+
+  // a new password "rolls" through random letters for a moment, then settles
+  const REDUCED_MOTION = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pass = document.getElementById('n-pass');
+  function newPassword() {
+    const final = makePassword();
+    pass.dataset.final = final;          // the real one, even while the letters still roll
+    pass.classList.remove('is-new'); void pass.offsetWidth; pass.classList.add('is-new');
+    if (REDUCED_MOTION) { pass.value = final; return; }
+    let frame = 0;
+    clearInterval(pass._roll);
+    pass._roll = setInterval(function () {
+      frame++;
+      // characters lock in from left to right
+      pass.value = final.split('').map(function (c, i) {
+        return c === '-' || i < frame * 1.5 ? c : pick(LOWER + UPPER + DIGITS);
+      }).join('');
+      if (frame * 1.5 >= final.length) { clearInterval(pass._roll); pass.value = final; }
+    }, 35);
+  }
+  newPassword();
+  document.getElementById('n-pass-new').addEventListener('click', function () {
+    const b = this;
+    b.classList.remove('is-spinning'); void b.offsetWidth; b.classList.add('is-spinning');
+    newPassword();
+  });
+  document.getElementById('n-pass-copy').addEventListener('click', function () { copyText(pass.dataset.final, this); });
+
+  // show the username and password once, so the admin can hand them over
+  function showCredentials(title, lead, user, password) {
+    document.getElementById('cr-title').textContent = title;
+    document.getElementById('cr-lead').textContent = lead;
+    document.getElementById('cr-user').textContent = user;
+    document.getElementById('cr-pass').textContent = password;
+    openModal('cred-modal');
+  }
+  document.getElementById('cred-modal').addEventListener('click', function (e) {
+    const b = e.target.closest('[data-copy]');
+    if (b) copyText(document.getElementById(b.dataset.copy).textContent, b);
+    const both = e.target.closest('#cr-copy-both');
+    if (both) {
+      copyText('Username: ' + document.getElementById('cr-user').textContent + '\nPassword: ' + document.getElementById('cr-pass').textContent, both);
+    }
   });
 
-  // the extra field changes with the role
-  const role = document.getElementById('n-role'), extra = document.getElementById('n-extra');
-  role.addEventListener('change', function () {
-    const lab = document.querySelector('label[for="n-extra"]');
-    if (role.value === 'Host Supervisor') { lab.textContent = 'Host office'; extra.innerHTML = '<option>Riverbend Digital Office</option><option>Hillside Cooperative Bank</option>'; }
-    else { lab.textContent = 'Program'; extra.innerHTML = '<option>BS Information Technology</option>'; }
+  // ---- delete an account (after a confirmation that says what goes with it) ----
+  let deleting = null;
+  function openDelete(a) {
+    deleting = a;
+    $('del-title').textContent = 'Delete ' + a.name + '?';
+    $('del-sub').textContent = a.role + ' · ' + a.user;
+    let what;
+    if (a.role === 'Student') {
+      what = 'Their hours logs and uploaded requirements are deleted with the account.';
+    } else if (a.role === 'Host Supervisor') {
+      const n = list.filter(function (x) { return x.supervisor === a.user; }).length;
+      what = n ? n + ' trainee' + (n > 1 ? 's keep their accounts' : ' keeps their account') + ' but will have no host supervisor.' : 'No trainees are assigned to them.';
+    } else {
+      const progs = OJ.programs.filter(function (p) { return p.coordinator === a.user; }).map(function (p) { return p.code; });
+      what = progs.length ? progs.join(', ') + (progs.length > 1 ? ' keep going but will have' : ' keeps going but will have') + ' no coordinator until you pick one in Programs.' : 'They handle no programs.';
+    }
+    $('del-what').innerHTML = '<b>This can\'t be undone.</b> They can no longer sign in. ' + esc(what);
+    openModal('del-modal');
+  }
+  $('del-go').addEventListener('click', async function () {
+    const a = deleting, btn = this;
+    btn.disabled = true;
+    const res = await api('/admin-panel/api/accounts/' + encodeURIComponent(a.user) + '/delete/');
+    btn.disabled = false;
+    closeModal($('del-modal'));
+    if (res.failed) { toast(res.error || 'Could not delete the account.', 'alert'); return; }
+    // the same links the database just cleared
+    list.forEach(function (x) { if (x.supervisor === a.user) x.supervisor = ''; });
+    OJ.programs.forEach(function (p) { if (p.coordinator === a.user) p.coordinator = ''; });
+    const tr = document.querySelector('#rows .js-delete[data-user="' + CSS.escape(a.user) + '"]');
+    if (tr) tr.closest('tr').classList.add('is-leaving');
+    setTimeout(function () {
+      list.splice(list.indexOf(a), 1);
+      fillChoices();      // a deleted supervisor leaves the Create account choices
+      render();
+    }, REDUCED ? 0 : 420);
+    toast(res.name + '\'s account was deleted.', 'trash');
   });
+
+  document.getElementById('rows').addEventListener('click', function (e) {
+    const del = e.target.closest('.js-delete');
+    if (del) { openDelete(list.find(function (x) { return x.user === del.dataset.user; })); return; }
+    const b = e.target.closest('.js-reset'); if (!b) return;
+    // the server makes the new password, saves it (hashed) and shows it to you once
+    b.disabled = true;
+    api('/admin-panel/api/accounts/' + encodeURIComponent(b.dataset.user) + '/reset/').then(function (res) {
+      b.disabled = false;
+      if (res.failed) { toast(res.error || 'Could not reset the password.', 'alert'); return; }
+      showCredentials('Password reset', 'The old password no longer works. Give ' + res.name + ' this temporary password.', res.user, res.password);
+    });
+  });
+
+  // ---- the fields that change with the role ----
+  const role = $('n-role');
+  function fillChoices() {
+    // Student: the program (which decides the coordinator) and the host supervisor
+    $('n-program').innerHTML = OJ.programs.map(function (p) {
+      return '<option value="' + esc(p.code) + '">' + esc(p.code) + ' · ' + esc(p.name) + '</option>';
+    }).join('');
+    const sups = OJ.accountList.filter(function (a) { return a.role === 'Host Supervisor' && a.status === 'Active'; });
+    $('n-sup').innerHTML = sups.length
+      ? sups.map(function (a) { return '<option value="' + esc(a.user) + '">' + esc(a.name) + '</option>'; }).join('')
+      : '<option value="">No host supervisors yet</option>';
+    // Host Supervisor: offices already in the system, or type a new one
+    const offices = OJ.accountList.map(function (a) { return a.company; }).filter(function (c, i, all) { return c && all.indexOf(c) === i; });
+    $('n-companies').innerHTML = offices.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
+    showLinks();
+  }
+  // under each choice, say where the student ends up
+  function showLinks() {
+    const p = findProgram($('n-program').value), c = p && findAccount(p.coordinator), s = findAccount($('n-sup').value);
+    $('n-program-hint').textContent = p ? 'Coordinator: ' + (c ? c.name : 'none yet') : '';
+    $('n-sup-hint').textContent = s ? s.company : '';
+  }
+  $('n-program').addEventListener('change', showLinks);
+  $('n-sup').addEventListener('change', showLinks);
+  function showRoleFields() {
+    document.querySelectorAll('#new-form [data-for]').forEach(function (el) {
+      const show = el.dataset.for === role.value;
+      if (show && el.hidden && !REDUCED) el.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'ease-out' });
+      el.hidden = !show;
+    });
+  }
+  role.addEventListener('change', showRoleFields);
+  fillChoices();
+  showRoleFields();
   // suggest a username from the name
   document.getElementById('n-name').addEventListener('input', function (e) {
     const parts = e.target.value.trim().toLowerCase().split(/\s+/);
     if (parts[0]) document.getElementById('n-user').value = (parts[0][0] || '') + (parts[parts.length - 1] || '').replace(/[^a-z]/g, '');
   });
 
-  document.getElementById('new-form').addEventListener('submit', function (e) {
+  document.getElementById('new-form').addEventListener('submit', async function (e) {
     e.preventDefault();
-    const name = document.getElementById('n-name').value.trim();
-    const user = document.getElementById('n-user').value.trim();
-    document.getElementById('n-name-error').textContent = name ? '' : 'Enter the full name.';
-    document.getElementById('n-user-error').textContent = user ? '' : 'Enter a username.';
-    document.getElementById('n-name').closest('.field').classList.toggle('is-invalid', !name);
-    document.getElementById('n-user').closest('.field').classList.toggle('is-invalid', !user);
-    if (!name || !user) return;
-    list.unshift({ name: name, user: user, role: role.value, status: 'Active', last: 'Never' });
-    closeModal(document.getElementById('new-modal'));
+    const name = $('n-name').value.trim(), user = $('n-user').value.trim(), r = role.value;
+    const company = $('n-company').value.trim();
+    const errs = {
+      'n-name': name ? '' : 'Enter the full name.',
+      'n-user': !user ? 'Enter a username.' : (findAccount(user) ? user + ' is already taken.' : ''),
+      'n-program': r === 'Student' && !$('n-program').value ? 'Add a program first, in Programs.' : '',
+      'n-sup': r === 'Student' && !$('n-sup').value ? 'Create a host supervisor account first.' : '',
+      'n-company': r === 'Host Supervisor' && !company ? 'Enter the host office.' : ''
+    };
+    let ok = true;
+    Object.keys(errs).forEach(function (id) {
+      $(id + '-error').textContent = errs[id];
+      $(id).closest('.field').classList.toggle('is-invalid', !!errs[id]);
+      if (errs[id]) ok = false;
+    });
+    if (!ok) return;
+    const password = pass.dataset.final;
+    const body = { name: name, user: user, role: r, password: password };
+    if (r === 'Student') { body.program = $('n-program').value; body.supervisor = $('n-sup').value; }
+    if (r === 'Host Supervisor') body.company = company;
+
+    // save it in the database; the server checks everything again
+    const submit = e.target.querySelector('[type=submit]');
+    submit.disabled = true;
+    const res = await api('/admin-panel/api/accounts/', body);
+    submit.disabled = false;
+    if (res.failed) {
+      const errors = res.errors || {};
+      Object.keys(errors).forEach(function (id) {
+        const box = $(id + '-error');
+        if (box) { box.textContent = errors[id]; $(id).closest('.field').classList.add('is-invalid'); }
+        else toast(errors[id], 'alert');
+      });
+      if (!res.errors) toast(res.error || 'Could not create the account.', 'alert');
+      return;
+    }
+    list.unshift(res.account);
+    closeModal($('new-modal'));
     e.target.reset();
+    fillChoices();                              // a new supervisor or office shows up next time
+    showRoleFields();
+    newPassword();                              // the next account gets a fresh one
     filter = 'all';
     document.querySelectorAll('.filter').forEach(function (x) { x.setAttribute('aria-pressed', String(x.dataset.f === 'all')); });
     render(true);
-    toast('Account created for ' + name + '.', 'users');
+    showCredentials('Account created', 'Give ' + name + ' these to sign in. They change the password on first sign-in.' +
+      (r === 'OJT Coordinator' ? ' Next, pick their programs in Programs.' : ''), user, password);
   });
 
   // opened from "Create account" elsewhere

@@ -9,45 +9,51 @@
 {% block content %}
       <section class="card hero-card" aria-labelledby="hello">
         <div class="big-ring">
-          <svg class="ring" viewBox="0 0 120 120" data-ring="67" aria-hidden="true">
+          <svg class="ring" viewBox="0 0 120 120" data-ring="0" aria-hidden="true">
             <circle class="ring-track" cx="60" cy="60" r="52"/>
             <circle class="ring-fill" cx="60" cy="60" r="52" style="stroke:var(--peach)"/>
           </svg>
-          <div class="big-ring-label"><b class="num" data-count="4">0</b><small>need a closer look</small></div>
+          <div class="big-ring-label"><b class="num" data-count="{{ oj.queue|length }}">0</b><small>waiting for you</small></div>
         </div>
         <div>
-          <h2 id="hello">Good morning, Prof. Abellana.</h2>
-          <p>Six uploads are waiting for your decision. The AI flagged two, couldn't read one, and marked one as "Other". The last two passed every check, but they still need your approval.</p>
+          <h2 id="hello">Hi, {{ oj.me.firstName }}.</h2>
+          {% if oj.students %}
+          <p>You have {{ oj.students|length }} student{{ oj.students|pluralize }} in {{ oj.me.detail|cut:"OJT Coordinator · " }}. Their uploads wait here after the AI pre-check. The AI only flags; you make every decision.</p>
+          {% elif oj.me.detail == "OJT Coordinator" %}
+          <p>No programs are assigned to you yet. The admin picks each program's coordinator in Programs; your students show up here after that.</p>
+          {% else %}
+          <p>No students in {{ oj.me.detail|cut:"OJT Coordinator · " }} yet. When the admin creates student accounts for your programs, their folders show up here.</p>
+          {% endif %}
           <div class="actions">
-            <a class="btn btn--sage" href="{% url 'coordinator_review' %}"><i data-icon="flag"></i>Open review queue</a>
-            <a class="btn btn--light" href="{% url 'coordinator_review_detail' %}"><i data-icon="eye"></i>Review the newest upload</a>
+            <a class="btn btn--sage" href="{% url 'coordinator_students' %}"><i data-icon="users"></i>Open student folders</a>
+            <a class="btn btn--light" href="{% url 'coordinator_evaluations' %}"><i data-icon="file"></i>Evaluation forms</a>
           </div>
         </div>
       </section>
 
       <div class="grid g-4" data-stagger>
-        <div class="card stat"><span class="stat-icon"><i data-icon="users"></i></span><small>Interns this term</small><b class="num"><span data-count="38">0</span></b><span class="hint">In 9 host offices</span></div>
-        <div class="card stat"><span class="stat-icon stat-icon--peach"><i data-icon="file"></i></span><small>Waiting for review</small><b class="num"><span data-count="6">0</span></b><span class="hint">Oldest: Dec 9</span></div>
-        <div class="card stat"><span class="stat-icon stat-icon--forest"><i data-icon="checkCircle"></i></span><small>Approved this term</small><b class="num"><span data-count="142">0</span></b><span class="trend">+18 this week</span></div>
-        <div class="card stat"><span class="stat-icon"><i data-icon="chart"></i></span><small>AI agreed with you</small><b class="num"><span data-count="89">0</span><small>%</small></b><span class="hint">Across 64 reviews</span></div>
+        <div class="card stat"><span class="stat-icon"><i data-icon="users"></i></span><small>Your students</small><b class="num"><span data-count="{{ oj.students|length }}">0</span></b><span class="hint" id="host-count"></span></div>
+        <div class="card stat"><span class="stat-icon stat-icon--peach"><i data-icon="file"></i></span><small>Waiting for review</small><b class="num"><span data-count="{{ oj.queue|length }}">0</span></b><span class="hint">After the AI pre-check</span></div>
+        <div class="card stat"><span class="stat-icon stat-icon--forest"><i data-icon="checkCircle"></i></span><small>Approved so far</small><b class="num"><span data-count="0">0</span></b><span class="hint">Requirement uploads</span></div>
+        <div class="card stat"><span class="stat-icon"><i data-icon="chart"></i></span><small>AI agreed with you</small><b class="num"><span data-count="{{ oj.aiStats.accuracy }}">0</span><small>%</small></b><span class="hint">Across {{ oj.aiStats.reviewed }} reviews</span></div>
       </div>
 
       <div class="grid g-main">
         <section class="card">
-          <div class="card-head"><div><h3>Review queue</h3><p>Sorted so the uploads that need you most come first</p></div><a class="link" href="{% url 'coordinator_review' %}">See all</a></div>
+          <div class="card-head"><div><h3>Waiting for your review</h3><p>Sorted so the uploads that need you most come first. Each opens the student's folder.</p></div><a class="link" href="{% url 'coordinator_students' %}">All students</a></div>
           <div class="list" id="queue"></div>
         </section>
         <section class="card">
           <div class="card-head"><div><h3>AI accuracy</h3><p>Compared with your final decisions</p></div></div>
           <div class="metric-row" style="grid-template-columns:repeat(2,1fr)">
-            <div class="metric"><b class="num" data-count="0.89">0</b><small>Accuracy</small></div>
-            <div class="metric"><b class="num" data-count="0.86">0</b><small>Precision</small></div>
-            <div class="metric"><b class="num" data-count="0.92">0</b><small>Recall</small></div>
-            <div class="metric"><b class="num" data-count="0.89">0</b><small>F1-score</small></div>
+            <div class="metric"><b class="num" data-count="{{ oj.aiStats.accuracy }}">0</b><small>Accuracy</small></div>
+            <div class="metric"><b class="num" data-count="{{ oj.aiStats.precision }}">0</b><small>Precision</small></div>
+            <div class="metric"><b class="num" data-count="{{ oj.aiStats.recall }}">0</b><small>Recall</small></div>
+            <div class="metric"><b class="num" data-count="{{ oj.aiStats.f1 }}">0</b><small>F1-score</small></div>
           </div>
           <div class="callout" style="margin-top:16px">
             <i data-icon="info"></i>
-            <div>Each decision you make is compared with the AI's flag (TP, FP, TN, FN). These numbers feed the evaluation chapter.</div>
+            <div>Each decision you make is compared with the AI's flag (TP, FP, TN, FN). The numbers fill in after your first reviews and feed the evaluation chapter.</div>
           </div>
         </section>
       </div>
@@ -56,7 +62,7 @@
         <div class="card-head"><div><h3>Student progress</h3><p>Confirmed hours and approved requirements</p></div></div>
         <div class="table-wrap">
           <table class="table">
-            <thead><tr><th>Student</th><th>Host office</th><th style="width:30%">Hours</th><th>Requirements</th></tr></thead>
+            <thead><tr><th>Student</th><th>Program</th><th>Host office</th><th style="width:30%">Hours</th><th>Requirements</th></tr></thead>
             <tbody id="students"></tbody>
           </table>
         </div>
@@ -65,16 +71,24 @@
 
 {% block page_scripts %}
 <script>
+  const hosts = OJ.students.map(function (s) { return s.host; }).filter(function (h, i, all) { return h && all.indexOf(h) === i; });
+  document.getElementById('host-count').textContent = hosts.length ? 'In ' + hosts.length + ' host office' + (hosts.length > 1 ? 's' : '') : 'No host offices yet';
+
   const order = { flagged: 0, unreadable: 1, other: 2, passed: 3 };
   document.getElementById('queue').innerHTML = OJ.queue.slice().sort(function (a, b) { return order[a.flag] - order[b.flag]; }).slice(0, 5).map(function (q) {
-    return '<a class="list-item" href="{% url 'coordinator_review_detail' %}" style="text-decoration:none"><span class="li-icon"><i data-icon="file"></i></span>' +
-      '<div class="list-main"><b>' + q.doc + '</b><small>' + q.student + ' · ' + q.reason + '</small></div>' + badge(FLAG, q.flag) + '</a>';
-  }).join('');
+    // each upload opens that student's folder (the week's folder for a weekly file)
+    const s = OJ.students.find(function (x) { return x.name === q.student; });
+    const parts = q.doc.split(' · '), week = parts[1] ? parts[1].replace('Week ', '') : null;
+    const where = s.id + '/' + (parts[0] === 'CV' ? 'cv' : 'weekly' + (week ? '/' + week : ''));
+    return '<a class="list-item" href="{% url 'coordinator_students' %}#' + where + '" style="text-decoration:none"><span class="li-icon"><i data-icon="file"></i></span>' +
+      '<div class="list-main"><b>' + esc(q.doc) + '</b><small>' + esc(q.student) + ' · ' + esc(q.reason) + '</small></div>' + badge(FLAG, q.flag) + '</a>';
+  }).join('') || '<div class="empty-note">' + icon('checkCircle') + '<span>Nothing waiting. Uploads show up here after the AI pre-check.</span></div>';
+
   document.getElementById('students').innerHTML = OJ.students.map(function (s) {
-    const pct = Math.round(s.hrs / OJ.program.requiredHours * 100);
-    return '<tr><td><b>' + s.name + '</b></td><td class="task">' + s.host + '</td>' +
-      '<td><div class="conf"><div class="bar bar--sage"><span data-bar="' + pct + '"></span></div><span class="num" style="font-size:var(--fs-xs);font-weight:600;min-width:60px">' + s.hrs + ' / 486</span></div></td>' +
-      '<td class="num">' + s.reqs + '</td></tr>';
-  }).join('');
+    const pct = s.required ? Math.round(s.hrs / s.required * 100) : 0;
+    return '<tr><td><b>' + esc(s.name) + '</b></td><td><span class="code-tag code-tag--sm">' + esc(s.program) + '</span></td><td class="task">' + esc(s.host || '—') + '</td>' +
+      '<td><div class="conf"><div class="bar bar--sage"><span data-bar="' + pct + '"></span></div><span class="num" style="font-size:var(--fs-xs);font-weight:600;min-width:60px">' + s.hrs + ' / ' + s.required + '</span></div></td>' +
+      '<td class="num">' + esc(s.reqs) + '</td></tr>';
+  }).join('') || '<tr class="empty-row"><td colspan="5">No students in your programs yet.</td></tr>';
 </script>
 {% endblock %}

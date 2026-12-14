@@ -1,7 +1,7 @@
-/* Landing page: login form, demo accounts, loading pop-up, and the scan demo.
-   In the prototype the "server" is the OJ.accounts object in data.js.
-   In Django this becomes a POST to the login view, which checks the password
-   and sends each role to its own dashboard. */
+/* Landing page: login form, loading pop-up, and the scan demo.
+   The form sends the username and password to Django (/login/, core/views.py
+   sign_in). Django checks them against the User table and answers with the
+   page to open: the person's dashboard, or the password page on first sign-in. */
 (function () {
   const form = document.getElementById('login-form');
   const userInput = document.getElementById('username');
@@ -35,7 +35,8 @@
     if (e.key === 'Escape' && panel.classList.contains('is-open')) { openPanel(false); toggle.focus(); }
   });
 
-  // ---- submit: check each field, then the account ----
+  // ---- submit: check each field, then ask Django ----
+  const submitBtn = form.querySelector('.login-submit');
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     const user = userInput.value.trim().toLowerCase();
@@ -44,38 +45,39 @@
     setError(passInput, pass ? '' : 'Enter your password.');
     if (!user || !pass) { (user ? passInput : userInput).focus(); return; }
 
-    const account = OJ.accounts[user];
-    if (!account) { setError(userInput, 'No account with that username. Ask your coordinator.'); userInput.focus(); return; }
-    if (account.password !== pass) { setError(passInput, 'Wrong password. Try demo123.'); passInput.focus(); return; }
-    signIn(account);
+    submitBtn.disabled = true;
+    fetch(form.action, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': form.querySelector('[name=csrfmiddlewaretoken]').value },
+      body: JSON.stringify({ username: user, password: pass }),
+      credentials: 'same-origin'
+    }).then(function (res) {
+      return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+    }).then(function (r) {
+      submitBtn.disabled = false;
+      if (!r.ok) { setError(passInput, r.data.error || 'Could not sign in.'); passInput.select(); return; }
+      signIn(r.data);
+    }).catch(function () {
+      submitBtn.disabled = false;
+      setError(passInput, 'Could not reach the server. Check that it is running.');
+    });
   });
   [userInput, passInput].forEach(function (input) {
     input.addEventListener('input', function () { if (input.value) setError(input, ''); });
   });
 
-  // ---- demo chips and role cards fill the form, then sign in ----
-  document.querySelectorAll('[data-demo]').forEach(function (el) {
+  // ---- "Sign in" buttons and the role cards: scroll up and put the cursor in the username field ----
+  document.querySelectorAll('[data-focus-login]').forEach(function (el) {
     el.addEventListener('click', function (e) {
       e.preventDefault();
-      const key = el.dataset.demo;
-      userInput.value = key;
-      passInput.value = OJ.accounts[key].password;
-      setError(userInput, ''); setError(passInput, '');
-      signIn(OJ.accounts[key]);
+      window.scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' });
+      if (getComputedStyle(toggle).display !== 'none') openPanel(true);
+      else setTimeout(function () { userInput.focus(); }, REDUCED ? 0 : 450);
     });
   });
 
-  // ---- close button: scroll up and put the cursor in the username field ----
-  const focusBtn = document.querySelector('[data-focus-login]');
-  focusBtn.addEventListener('click', function () {
-    window.scrollTo({ top: 0, behavior: REDUCED ? 'auto' : 'smooth' });
-    if (getComputedStyle(toggle).display !== 'none') openPanel(true);
-    else setTimeout(function () { userInput.focus(); }, REDUCED ? 0 : 450);
-  });
-
-  // ---- the loading pop-up ----
+  // ---- the loading pop-up (account = Django's answer: home, name, roleLabel) ----
   function signIn(account) {
-    sessionStorage.setItem('ojtrack-role', account.role);
     openPanel(false);
     const steps = loader.querySelectorAll('.loader-steps li');
     const fill = document.getElementById('loader-fill');
@@ -101,10 +103,10 @@
       steps[steps.length - 1].className = 'is-done';
       fill.style.width = '100%';
       loader.classList.add('is-done');
-      document.getElementById('loader-title').textContent = 'Welcome, ' + account.name.split(' ').slice(-2, -1)[0] + '!';
+      document.getElementById('loader-title').textContent = 'Welcome, ' + account.name.split(' ').filter(function (w) { return !/\.$/.test(w); })[0] + '!';
     }, steps.length * stepTime + 200));
     loaderTimers.push(setTimeout(function () {
-      leaveTo(ROLE_HOME[account.role]);
+      leaveTo(account.home);
     }, steps.length * stepTime + (REDUCED ? 300 : 900)));
   }
 

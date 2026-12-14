@@ -1,104 +1,340 @@
 {% extends 'app_base.html' %}
 
-{% block title %}Program settings · Admin · OJTrack{% endblock %}
-{% block description %}Set required OJT hours and the requirement list for each program.{% endblock %}
+{% block title %}Programs · Admin · OJTrack{% endblock %}
+{% block description %}Add programs, pick each program's OJT coordinator, and set its required hours and OJT dates.{% endblock %}
 {% block role %}admin{% endblock %}
 {% block page %}program{% endblock %}
-{% block page_title %}Program settings{% endblock %}
+{% block page_title %}Programs{% endblock %}
 
 {% block content %}
-      <div class="page-head">
-        <div><h2>Program settings</h2><p>BS Information Technology · 2nd Semester, AY 2026-2027</p></div>
-        <div class="actions"><button class="btn" type="button" id="save"><i data-icon="check"></i>Save changes</button></div>
-      </div>
+      <!-- 1. every program (the list); the URL hash picks the view: #BSIT opens that program -->
+      <div class="view" id="v-list">
+        <div class="page-head">
+          <div><h2>Programs</h2><p>Each program has its own coordinator, required hours and OJT dates. Students go to their program's coordinator.</p></div>
+          <div class="actions"><button class="btn" type="button" data-open="prog-modal"><i data-icon="plus"></i>Add program</button></div>
+        </div>
 
-      <div class="grid g-main">
-        <section class="card" aria-labelledby="p-title">
-          <div class="card-head"><div><h3 id="p-title">Hours and dates</h3><p>Every student in this program sees these numbers</p></div></div>
-          <div class="form-grid">
-            <div class="field">
-              <label for="req-hrs">Required OJT hours</label>
-              <input class="input num" id="req-hrs" type="number" min="1" value="486">
-              <p class="field-error" id="req-hrs-error"></p>
-            </div>
-            <div class="field">
-              <label for="lunch">Lunch break deducted</label>
-              <select class="select" id="lunch"><option>1 hour</option><option>30 minutes</option><option>None</option></select>
-            </div>
-            <div class="field">
-              <label for="start">OJT starts</label>
-              <input class="input" id="start" type="date" value="2026-11-03">
-            </div>
-            <div class="field">
-              <label for="end">OJT ends</label>
-              <input class="input" id="end" type="date" value="2027-04-30">
-            </div>
+        <section class="card">
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Program</th><th>Coordinator</th><th>Students</th><th>Required hours</th><th>OJT dates</th><th></th></tr></thead>
+              <tbody id="prog-rows"></tbody>
+            </table>
           </div>
         </section>
 
         <section class="card">
-          <div class="card-head"><div><h3>At this setting</h3><p>Updates as you type</p></div></div>
-          <div class="metric-row" style="grid-template-columns:repeat(2,1fr)">
-            <div class="metric"><b class="num" id="m-days">61</b><small>8-hour days needed</small></div>
-            <div class="metric"><b class="num" id="m-weeks">12.2</b><small>weeks at 5 days</small></div>
+          <div class="card-head">
+            <div><h3>Requirements</h3><p>Shared by every program. No deadlines. Fixed, because the AI classifier is trained on these types, plus "Other"</p></div>
           </div>
-          <div class="callout" style="margin-top:16px"><i data-icon="info"></i><div>Changing required hours updates every student's progress ring the next time they sign in.</div></div>
+          <div class="table-wrap">
+            <table class="table">
+              <thead><tr><th>Requirement</th><th>AI checks for</th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
         </section>
       </div>
 
-      <section class="card">
-        <div class="card-head">
-          <div><h3>Requirements</h3><p>No deadlines. The AI classifier is trained on these types, plus "Other"</p></div>
-          <button class="btn btn--ghost btn--sm" type="button" id="add"><i data-icon="plus"></i>Add requirement</button>
+      <!-- 2. one program's settings -->
+      <div class="view" id="v-detail" hidden>
+        <nav class="crumbs" aria-label="Program path"><a href="#">Programs</a><span class="sep" aria-hidden="true">/</span><b aria-current="page" id="d-crumb"></b></nav>
+        <div class="page-head">
+          <div><h2 id="d-title" tabindex="-1"></h2><p id="d-sub"></p></div>
+          <div class="actions">
+            <button class="btn btn--danger" type="button" id="d-delete"><i data-icon="trash"></i>Delete program</button>
+            <button class="btn" type="button" id="save"><i data-icon="check"></i>Save changes</button>
+          </div>
         </div>
-        <div class="table-wrap">
-          <table class="table">
-            <thead><tr><th>Requirement</th><th>AI checks for</th><th></th></tr></thead>
-            <tbody id="rows"></tbody>
-          </table>
+
+        <div class="grid g-main">
+          <section class="card" aria-labelledby="p-title">
+            <div class="card-head"><div><h3 id="p-title">Coordinator, hours and dates</h3><p>Every student in this program sees these numbers</p></div></div>
+            <div class="form-grid">
+              <div class="field full">
+                <label for="d-coord">OJT coordinator</label>
+                <select class="select" id="d-coord"></select>
+                <p class="field-error"></p>
+              </div>
+              <div class="field">
+                <label for="req-hrs">Required OJT hours</label>
+                <input class="input num" id="req-hrs" type="number" min="1">
+                <p class="field-error" id="req-hrs-error"></p>
+              </div>
+              <div class="field">
+                <label for="lunch">Lunch break deducted</label>
+                <select class="select" id="lunch"><option value="60">1 hour</option><option value="30">30 minutes</option><option value="0">None</option></select>
+                <p class="field-error"></p>
+              </div>
+              <div class="field">
+                <label for="start">OJT starts</label>
+                <input class="input" id="start" type="date">
+                <p class="field-error"></p>
+              </div>
+              <div class="field">
+                <label for="end">OJT ends</label>
+                <input class="input" id="end" type="date">
+                <p class="field-error" id="end-error"></p>
+              </div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="card-head"><div><h3>At this setting</h3><p>Updates as you type</p></div></div>
+            <div class="metric-row" style="grid-template-columns:repeat(2,1fr)">
+              <div class="metric"><b class="num" id="m-days">0</b><small>8-hour days needed</small></div>
+              <div class="metric"><b class="num" id="m-weeks">0</b><small>weeks at 5 days</small></div>
+            </div>
+            <div class="callout" style="margin-top:16px"><i data-icon="info"></i><div>Changing required hours updates every student's progress ring in this program the next time they sign in.</div></div>
+          </section>
         </div>
-      </section>
+      </div>
+{% endblock %}
+
+{% block modals %}
+<div class="modal" id="del-modal" role="dialog" aria-modal="true" aria-labelledby="del-title" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <div><h2 id="del-title">Delete program</h2><p class="hint" style="margin-top:6px" id="del-sub"></p></div>
+      <button class="icon-btn" type="button" data-close aria-label="Close"><i data-icon="x"></i></button>
+    </div>
+    <div class="callout callout--peach"><i data-icon="alert"></i><div id="del-what"></div></div>
+    <div class="modal-actions">
+      <button class="btn btn--ghost" type="button" data-close id="del-keep">Keep the program</button>
+      <button class="btn btn--danger" type="button" id="del-go"><i data-icon="trash"></i>Delete for good</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="prog-modal" role="dialog" aria-modal="true" aria-labelledby="pm-title" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <div><h2 id="pm-title">Add program</h2><p class="hint" style="margin-top:6px">It starts with 486 required hours and the same OJT dates as your other programs. Change them in its settings.</p></div>
+      <button class="icon-btn" type="button" data-close aria-label="Close"><i data-icon="x"></i></button>
+    </div>
+    <form class="form-grid" id="prog-form" novalidate>
+      <div class="field full">
+        <label for="p-name">Program name</label>
+        <input class="input" id="p-name" autocomplete="off" placeholder="BS Computer Science">
+        <p class="field-error" id="p-name-error"></p>
+      </div>
+      <div class="field">
+        <label for="p-code">Code</label>
+        <input class="input" id="p-code" autocomplete="off" spellcheck="false" maxlength="10" placeholder="BSCS">
+        <p class="field-error" id="p-code-error"></p>
+      </div>
+      <div class="field">
+        <label for="p-coord">OJT coordinator</label>
+        <select class="select" id="p-coord"></select>
+        <p class="field-error" id="p-coord-error"></p>
+      </div>
+      <div class="modal-actions full" style="margin-top:16px">
+        <button class="btn btn--ghost" type="button" data-close>Cancel</button>
+        <button class="btn" type="submit"><i data-icon="plus"></i>Add program</button>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}
 
 {% block page_scripts %}
 <script>
-  // [name, what the AI rule checks look for], from the sample data
-  const rows = OJ.requirements.map(function (r) { return [r.name, r.checks]; });
-  let n = 0;
-  function rowHtml(r) {
-    n++;
-    return '<tr><td><label class="sr-only" for="rq' + n + '">Requirement name</label><input class="input" id="rq' + n + '" value="' + r[0] + '" style="min-width:220px"></td>' +
-      '<td class="task">' + r[1] + '</td>' +
-      '<td><div class="row-actions"><button class="icon-btn js-del" type="button" aria-label="Remove ' + (r[0] || 'requirement') + '">' + icon('trash') + '</button></div></td></tr>';
+  const $ = function (id) { return document.getElementById(id); };
+
+  // ---------- helpers ----------
+  function coordinators() {
+    return OJ.accountList.filter(function (a) { return a.role === 'OJT Coordinator' && a.status === 'Active'; });
   }
-  const tbody = document.getElementById('rows');
-  tbody.innerHTML = rows.map(rowHtml).join('');
+  function studentCount(code) {
+    return OJ.accountList.filter(function (a) { return a.role === 'Student' && a.program === code; }).length;
+  }
+  function shortDate(iso) {
+    return new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+  function coordOptions(selected, withBlank) {
+    if (!coordinators().length) return '<option value="">No coordinator accounts yet: create one in Accounts</option>';
+    return (withBlank ? '<option value="">Choose a coordinator</option>' : '') + coordinators().map(function (c) {
+      return '<option value="' + esc(c.user) + '"' + (c.user === selected ? ' selected' : '') + '>' + esc(c.name) + '</option>';
+    }).join('');
+  }
 
-  document.getElementById('add').addEventListener('click', function () {
-    tbody.insertAdjacentHTML('beforeend', rowHtml(['', 'Name, date, signature field']));
-    const tr = tbody.lastElementChild;
-    tr.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 360, easing: 'ease-out' });
-    tr.querySelector('input').focus();
-  });
-  tbody.addEventListener('click', function (e) {
-    const b = e.target.closest('.js-del'); if (!b) return;
-    const tr = b.closest('tr');
-    tr.classList.add('is-leaving');
-    setTimeout(function () { tr.remove(); }, REDUCED ? 0 : 420);
-    toast('Requirement removed. Save to keep the change.', 'trash');
+  // ---------- 1. the program list ----------
+  function renderList(newCode) {
+    $('prog-rows').innerHTML = OJ.programs.map(function (p) {
+      const c = findAccount(p.coordinator);
+      const href = '#' + encodeURIComponent(p.code);
+      return '<tr' + (p.code === newCode ? ' class="is-new"' : '') + '>' +
+        '<td><a class="prog-name" href="' + href + '"><span class="code-tag">' + esc(p.code) + '</span>' + esc(p.name) + '</a></td>' +
+        '<td>' + (c ? '<span class="who"><span class="avatar avatar--sm">' + esc(initials(c.name)) + '</span>' + esc(c.name) + '</span>' : '<span class="badge badge--flag">No coordinator</span>') + '</td>' +
+        '<td class="num">' + studentCount(p.code) + '</td>' +
+        '<td class="num">' + p.hours + '</td>' +
+        '<td class="hint">' + shortDate(p.start) + ' to ' + shortDate(p.end) + '</td>' +
+        '<td><div class="row-actions"><a class="btn btn--sm btn--ghost" href="' + href + '" aria-label="Open ' + esc(p.name) + ' settings"><i data-icon="settings"></i>Settings</a>' +
+        '<button class="btn btn--sm btn--danger js-delete" type="button" data-code="' + esc(p.code) + '" aria-label="Delete ' + esc(p.name) + '"><i data-icon="trash"></i>Delete</button></div></td></tr>';
+    }).join('') || '<tr class="empty-row"><td colspan="6">No programs yet. Add the first one, then pick its OJT coordinator.</td></tr>';
+    paintIcons($('prog-rows'));
+    const n = document.querySelector('#prog-rows tr.is-new');
+    if (n && !REDUCED) {
+      n.style.background = 'var(--sage-20)';
+      n.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: 'ease-out' });
+      setTimeout(function () { n.style.transition = 'background-color 1s'; n.style.background = ''; }, 1400);
+    }
+  }
+
+  // ---------- 2. one program's settings ----------
+  let current = null;
+  function showDetail(p) {
+    current = p;
+    const c = findAccount(p.coordinator);
+    $('d-crumb').textContent = p.code;
+    $('d-title').textContent = p.name;
+    $('d-sub').textContent = p.code + ' · ' + studentCount(p.code) + ' students · Coordinator: ' + (c ? c.name : 'none yet');
+    $('d-coord').innerHTML = coordOptions(p.coordinator, !c);
+    $('req-hrs').value = p.hours;
+    $('lunch').value = String(p.lunch);
+    $('start').value = p.start;
+    $('end').value = p.end;
+    document.querySelectorAll('#v-detail .field').forEach(function (f) { f.classList.remove('is-invalid'); });
+    $('req-hrs-error').textContent = ''; $('end-error').textContent = '';
+    updateMetrics();
+  }
+  function updateMetrics() {
+    const v = +$('req-hrs').value || 0;
+    $('m-days').textContent = Math.ceil(v / 8);
+    $('m-weeks').textContent = (v / 40).toFixed(1);
+  }
+  $('req-hrs').addEventListener('input', updateMetrics);
+
+  // show the server's error messages under their fields
+  function showErrors(errors) {
+    Object.keys(errors).forEach(function (id) {
+      const box = $(id + '-error');
+      if (box) { box.textContent = errors[id]; $(id).closest('.field').classList.add('is-invalid'); }
+      else toast(errors[id], 'alert');
+    });
+  }
+
+  $('save').addEventListener('click', async function () {
+    const hrs = +$('req-hrs').value, start = $('start').value, end = $('end').value, coord = $('d-coord').value;
+    const hrsOk = hrs > 0, datesOk = start && end && end > start;
+    $('req-hrs-error').textContent = hrsOk ? '' : 'Required hours must be more than 0.';
+    $('end-error').textContent = datesOk ? '' : 'The end date must come after the start date.';
+    $('req-hrs').closest('.field').classList.toggle('is-invalid', !hrsOk);
+    $('end').closest('.field').classList.toggle('is-invalid', !datesOk);
+    if (!hrsOk || !datesOk) return;
+    if (!coord) { toast('Choose the coordinator for this program.', 'alert'); return; }
+    const moved = coord !== current.coordinator;
+    // save it in the database
+    this.disabled = true;
+    const res = await api('/admin-panel/api/programs/' + encodeURIComponent(current.code) + '/',
+      { coordinator: coord, hours: hrs, lunch: +$('lunch').value, start: start, end: end });
+    this.disabled = false;
+    if (res.failed) { res.errors ? showErrors(res.errors) : toast(res.error || 'Could not save.', 'alert'); return; }
+    Object.assign(current, res.program);
+    showDetail(current);
+    toast(moved ? current.code + ' students now go to ' + findAccount(coord).name + '.' : current.code + ' settings saved.', 'check');
   });
 
-  const hrs = document.getElementById('req-hrs');
-  hrs.addEventListener('input', function () {
-    const v = +hrs.value || 0;
-    document.getElementById('m-days').textContent = Math.ceil(v / 8);
-    document.getElementById('m-weeks').textContent = (v / 40).toFixed(1);
+  // ---------- which view: the hash decides, so Back works ----------
+  function route() {
+    const code = decodeURIComponent(location.hash.slice(1));
+    const p = code && findProgram(code);
+    const list = $('v-list'), detail = $('v-detail');
+    if (p) { showDetail(p); list.hidden = true; detail.hidden = false; $('d-title').focus({ preventScroll: true }); }
+    else { renderList(); detail.hidden = true; list.hidden = false; }
+    (p ? detail : list).classList.remove('is-in'); void list.offsetWidth; (p ? detail : list).classList.add('is-in');
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', route);
+  route();
+
+  // ---------- delete a program (only one with no students) ----------
+  let deleting = null;
+  function openDelete(p) {
+    deleting = p;
+    const n = studentCount(p.code);
+    $('del-title').textContent = 'Delete ' + p.name + '?';
+    $('del-sub').textContent = p.code;
+    // a program with students can't go: they would lose their hours and their coordinator
+    $('del-what').innerHTML = n
+      ? '<b>' + esc(p.code) + ' still has ' + n + ' student' + (n > 1 ? 's' : '') + '.</b> Delete their accounts in Accounts first, then delete the program.'
+      : '<b>This can\'t be undone.</b> Its required hours and OJT dates are deleted. The coordinator keeps their account.';
+    $('del-go').hidden = n > 0;
+    $('del-keep').textContent = n ? 'Close' : 'Keep the program';
+    openModal('del-modal');
+  }
+  document.addEventListener('click', function (e) {
+    const b = e.target.closest('.js-delete');
+    if (b) openDelete(findProgram(b.dataset.code));
   });
-  document.getElementById('save').addEventListener('click', function () {
-    const ok = +hrs.value > 0;
-    document.getElementById('req-hrs-error').textContent = ok ? '' : 'Required hours must be more than 0.';
-    hrs.closest('.field').classList.toggle('is-invalid', !ok);
-    if (ok) toast('Program settings saved.');
+  $('d-delete').addEventListener('click', function () { openDelete(current); });
+  $('del-go').addEventListener('click', async function () {
+    const p = deleting, btn = this;
+    btn.disabled = true;
+    const res = await api('/admin-panel/api/programs/' + encodeURIComponent(p.code) + '/delete/');
+    btn.disabled = false;
+    closeModal($('del-modal'));
+    if (res.failed) { toast(res.error || 'Could not delete the program.', 'alert'); return; }
+    const tr = document.querySelector('#prog-rows .js-delete[data-code="' + CSS.escape(p.code) + '"]');
+    const onList = !$('v-list').hidden;
+    if (tr && onList) tr.closest('tr').classList.add('is-leaving');
+    setTimeout(function () {
+      OJ.programs.splice(OJ.programs.indexOf(p), 1);
+      if (location.hash) history.replaceState(null, '', location.pathname);
+      route();
+    }, onList && !REDUCED ? 420 : 0);
+    toast(p.name + ' was deleted.', 'trash');
   });
+
+  // ---------- add a program ----------
+  $('p-coord').innerHTML = coordOptions('', true);
+  let codeTyped = false;
+  $('p-code').addEventListener('input', function () { codeTyped = true; this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+  // suggest the code from the name: "BS Computer Science" -> "BSCS"
+  $('p-name').addEventListener('input', function () {
+    if (codeTyped) return;
+    const words = this.value.trim().split(/\s+/).filter(function (w) { return w && !/^(of|and|in|the|&)$/i.test(w); });
+    $('p-code').value = words.map(function (w) { return /^[A-Z]{2,}$/.test(w) ? w : w[0].toUpperCase(); }).join('').replace(/[^A-Z0-9]/g, '').slice(0, 10);
+  });
+
+  $('prog-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const name = $('p-name').value.trim(), code = $('p-code').value.trim(), coord = $('p-coord').value;
+    const errs = {
+      'p-name': name ? '' : 'Enter the program name.',
+      'p-code': !code ? 'Enter a short code, like BSCS.' : (findProgram(code) ? code + ' already exists.' : ''),
+      'p-coord': coord ? '' : 'Choose the coordinator for this program.'
+    };
+    Object.keys(errs).forEach(function (id) {
+      $(id + '-error').textContent = errs[id];
+      $(id).closest('.field').classList.toggle('is-invalid', !!errs[id]);
+    });
+    if (errs['p-name'] || errs['p-code'] || errs['p-coord']) return;
+    // a new program copies the dates of the first one; with none yet: today to six months from now
+    const iso = function (d) { return d.toISOString().slice(0, 10); };
+    const later = new Date(); later.setMonth(later.getMonth() + 6);
+    const base = OJ.programs[0] || { start: iso(new Date()), end: iso(later) };
+    const submit = e.target.querySelector('[type=submit]');
+    submit.disabled = true;
+    const res = await api('/admin-panel/api/programs/', { name: name, code: code, coordinator: coord, hours: 486, lunch: 60, start: base.start, end: base.end });
+    submit.disabled = false;
+    if (res.failed) { res.errors ? showErrors(res.errors) : toast(res.error || 'Could not add the program.', 'alert'); return; }
+    OJ.programs.push(res.program);
+    closeModal($('prog-modal'));
+    e.target.reset(); codeTyped = false;
+    $('p-coord').innerHTML = coordOptions('', true);
+    if (location.hash) history.replaceState(null, '', location.pathname);
+    route();
+    renderList(code);
+    toast(name + ' added. Open its settings to set the hours.', 'plus');
+  });
+
+  // ---------- requirements (shared by every program, read-only) ----------
+  $('rows').innerHTML = OJ.requirements.map(function (r) {
+    return '<tr><td><b>' + esc(r.name) + '</b></td><td class="task">' + esc(r.checks) + '</td></tr>';
+  }).join('');
+
+  // opened from "Add program" elsewhere
+  if (location.search.indexOf('new=1') > -1) setTimeout(function () { openModal('prog-modal'); }, 400);
 </script>
 {% endblock %}

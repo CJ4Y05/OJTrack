@@ -10,17 +10,24 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os
 from pathlib import Path
+
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Secrets (the database password, the secret key) live in ojtrack/.env, which git ignores.
+# Copy .env.example to .env and fill it in. os.environ.get() reads one value.
+load_dotenv(BASE_DIR / '.env')
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-(r$i213)i**r&&7c=d8p_1&va08_av_+g3m5@d&xp=kc+ng37_'
+SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-dev-only-set-SECRET_KEY-in-env')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -75,12 +82,24 @@ WSGI_APPLICATION = 'ojtrack.wsgi.application'
 # SQLite for now. The Neon (PostgreSQL) connection is added in the last part.
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
+# PostgreSQL on this laptop. The values come from .env (see .env.example).
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': os.environ.get('DB_NAME', 'ojtrack'),
+        'USER': os.environ.get('DB_USER', 'ojtrack'),
+        'PASSWORD': os.environ.get('DB_PASSWORD', ''),
+        'HOST': os.environ.get('DB_HOST', 'localhost'),
+        'PORT': os.environ.get('DB_PORT', '5432'),
     }
 }
+
+# our own User table (with role, program and supervisor) instead of Django's default one
+AUTH_USER_MODEL = 'core.User'
+
+# where sign-in sends people, and where it sends them back if they are not signed in
+LOGIN_URL = 'landing'
+LOGOUT_REDIRECT_URL = 'landing'
 
 
 # Password validation
@@ -126,3 +145,13 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Uploaded files (time-in photos, requirement scans) are saved in ojtrack/media/.
+# They hold student data (RA 10173), so git ignores the folder and no public URL serves it.
+MEDIA_ROOT = BASE_DIR / 'media'
+
+# every {% static %} link gets ?v=<last change time>, so browsers fetch changed CSS and JS
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'core.storage.VersionedStaticStorage'},
+}

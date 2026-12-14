@@ -1,0 +1,268 @@
+{% extends 'app_base.html' %}
+{% load static %}
+
+{% block title %}Students · OJT Coordinator · OJTrack{% endblock %}
+{% block description %}One folder per student with every requirement and upload, the AI flag on each, and a warning when a student stops timing in.{% endblock %}
+{% block role %}coordinator{% endblock %}
+{% block page %}students{% endblock %}
+{% block page_title %}Students{% endblock %}
+
+{% block content %}
+      <div class="page-head">
+        <div><h2>Students</h2><p>One folder per student. Open a folder to see their requirements and every upload. The AI flags show where to look first; you make every decision.</p></div>
+      </div>
+
+      <nav class="crumbs" id="crumbs" aria-label="Folder path"></nav>
+
+      <div class="filters" role="group" aria-label="Filter by AI flag" id="filters"></div>
+      <p class="hint" id="summary" aria-live="polite"></p>
+
+      <section aria-labelledby="x-title">
+        <h3 class="sr-only" id="x-title" tabindex="-1">Folders</h3>
+        <div id="strip"></div>
+        <div class="explorer" id="explorer"></div>
+      </section>
+
+      <div class="grid g-2">
+        <div class="callout callout--peach"><i data-icon="alert"></i><div><b>No time-in</b> marks a student with no time-in for 3 working days (peach) or 5 and more (red). Weekends don't count.</div></div>
+        <div class="callout"><i data-icon="info"></i><div><b>Unreadable</b> means the scan was too blurry to read. <b>Other</b> means the file doesn't look like any requirement.</div></div>
+      </div>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{% static 'js/evaluations.js' %}"></script>
+<script>
+  const $ = function (id) { return document.getElementById(id); };
+  const REVIEW_URL = '{% url "coordinator_review_detail" %}';
+  const EVAL_URL = '{% url "coordinator_evaluations" %}';
+
+  // the folders inside every student's folder, one per requirement
+  const REQS = [
+    { id: 'cv',         name: 'CV',                        icon: 'user' },
+    { id: 'weekly',     name: 'Weekly Reports',            icon: 'calendar' },
+    { id: 'final',      name: 'Final Report',              icon: 'file' },
+    { id: 'coc',        name: 'Certificate of Completion', icon: 'checkCircle' },
+    { id: 'evaluation', name: 'Evaluation form',           icon: 'building' }
+  ];
+  const FILTERS = [['all', 'All'], ['flagged', 'Needs review'], ['unreadable', 'Unreadable'], ['other', 'Other'], ['passed', 'Passed checks']];
+  const DOT = { flagged: 'var(--peach)', unreadable: 'var(--clay)', other: '#cfc8c0', passed: 'var(--sage)' };
+
+  /* ---------- 1. inactivity: working days without a time-in ---------- */
+  function day(iso) { return new Date(iso + 'T00:00:00'); }
+  function isWorkday(d) { return d.getDay() > 0 && d.getDay() < 6; }
+  // Mon-Fri days after the last time-in and before today. Weekends don't count.
+  function workingDaysSince(lastIso, todayIso) {
+    const d = day(lastIso), today = day(todayIso);
+    let n = 0;
+    d.setDate(d.getDate() + 1);
+    while (d < today) { if (isWorkday(d)) n++; d.setDate(d.getDate() + 1); }
+    return n;
+  }
+  function activity(s) {
+    // no time-in at all yet: nothing to warn about, just say so
+    if (!s.lastTimeIn) return { missed: 0, level: null, absentToday: false, never: true, last: 'none yet' };
+    const missed = workingDaysSince(s.lastTimeIn, OJ.today);
+    return {
+      missed: missed,
+      level: missed >= 5 ? 'alert' : missed >= 3 ? 'warn' : null,
+      absentToday: isWorkday(day(OJ.today)) && s.lastTimeIn !== OJ.today,
+      last: day(s.lastTimeIn).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+    };
+  }
+  function idleMark(s) {
+    const a = activity(s);
+    if (!a.level) return '';
+    return '<span class="idle-mark' + (a.level === 'alert' ? ' idle-mark--alert' : '') + '" title="No time-in for ' + a.missed + ' working days. Last time-in: ' + a.last + '">' +
+      icon('alert') + a.missed + ' days, no time-in</span>';
+  }
+
+  /* ---------- 2. the uploads and the filter ---------- */
+  function uploadsOf(name) { return OJ.uploads.filter(function (u) { return u.student === name; }); }
+  function evaluationsOf(name) {
+    return allEvaluations().filter(function (e) { return e.trainee === name; }).map(function (e) {
+      return e.files.map(function (f) { return { name: f.name, evaluation: e }; });
+    }).reduce(function (a, b) { return a.concat(b); }, []);
+  }
+  // the filter only looks at uploads still waiting for the coordinator
+  function matches(u, f) { return f === 'all' || (u.status === 'review' && u.flag === f); }
+  function waitingCounts(list) {
+    const c = {};
+    list.forEach(function (u) { if (u.status === 'review') c[u.flag] = (c[u.flag] || 0) + 1; });
+    return c;
+  }
+  function flagDots(list) {
+    const c = waitingCounts(list);
+    return '<div class="flag-dots">' + ['flagged', 'unreadable', 'other', 'passed'].filter(function (k) { return c[k]; }).map(function (k) {
+      return '<span class="flag-dot" style="--dot:' + DOT[k] + '">' + c[k] + ' ' + FLAG[k].label.toLowerCase() + '</span>';
+    }).join('') + '</div>';
+  }
+
+  /* ---------- 3. where we are: read from the address, e.g. #andrea-villanueva/weekly/6?f=flagged ---------- */
+  function route() {
+    const h = decodeURIComponent(location.hash.slice(1));
+    const path = h.split('?')[0], query = h.split('?')[1] || '';
+    const parts = path ? path.split('/') : [];
+    const f = (query.match(/f=(\w+)/) || [])[1];
+    return {
+      student: OJ.students.find(function (s) { return s.id === parts[0]; }) || null,
+      req: REQS.find(function (r) { return r.id === parts[1]; }) || null,
+      week: parts[2] ? +parts[2] : null,
+      filter: FILTERS.some(function (x) { return x[0] === f; }) ? f : 'all'
+    };
+  }
+  function link(student, req, week, filter) {
+    const path = [student && student.id, req && req.id, week].filter(Boolean).join('/');
+    return '#' + path + (filter && filter !== 'all' ? '?f=' + filter : '');
+  }
+
+  /* ---------- 4. the tiles ---------- */
+  function folderTile(o) { // { href, front, title, lines, dots, mark, empty }
+    return '<a class="x-tile" href="' + o.href + '">' + (o.mark || '') +
+      '<div class="folder' + (o.empty ? ' folder--empty' : '') + '" aria-hidden="true"><div class="folder-back"></div><div class="folder-paper"></div><div class="folder-front">' + o.front + '</div></div>' +
+      '<div><b>' + o.title + '</b>' + (o.lines || '') + '</div>' + (o.dots || '') + '</a>';
+  }
+  function fileTile(u) {
+    const ext = u.name.split('.').pop().toUpperCase();
+    const waiting = u.status === 'review';
+    const inner = '<div class="doc-icon" aria-hidden="true"><span class="doc-ext doc-ext--' + ext.toLowerCase() + '">' + ext + '</span></div>' +
+      '<div><b>' + esc(u.name) + '</b><small>' + u.kind + (u.week ? ', Week ' + u.week : '') + ' · ' + u.uploaded + '</small></div>' +
+      '<div class="x-meta">' + badge(FLAG, u.flag) + (waiting ? '<span class="badge badge--wait">Waiting for you</span>' : '<span class="badge badge--ok">Approved</span>') + '</div>';
+    // waiting files open the review page; approved ones are already decided
+    return waiting ? '<a class="x-tile" href="' + REVIEW_URL + '?id=' + u.queueId + '">' + inner + '</a>' : '<div class="x-tile">' + inner + '</div>';
+  }
+  function evaluationTile(f) {
+    const ext = f.name.split('.').pop().toUpperCase(), e = f.evaluation;
+    const st = Object.assign({}, EVAL_STATUS, { waiting: { label: 'Waiting for you', cls: 'wait' } })[e.status];
+    return '<a class="x-tile" href="' + EVAL_URL + '"><div class="doc-icon" aria-hidden="true"><span class="doc-ext doc-ext--' + ext.toLowerCase() + '">' + ext + '</span></div>' +
+      '<div><b>' + esc(f.name) + '</b><small>From ' + esc(e.sender) + ' · ' + e.sent + '</small></div>' +
+      '<div class="x-meta"><span class="badge badge--' + st.cls + '">' + st.label + '</span></div></a>';
+  }
+  function weekRange(n, s) {
+    if (!s.startWeek) return '';
+    const a = day(s.startWeek); a.setDate(a.getDate() + (n - 1) * 7);
+    const b = new Date(a); b.setDate(b.getDate() + 4);
+    const fmt = function (d) { return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+    return fmt(a) + ' to ' + fmt(b);
+  }
+
+  /* ---------- 5. the four views ---------- */
+  function viewStudents(r) {
+    const list = OJ.students.slice().sort(function (a, b) { return a.name.localeCompare(b.name); })
+      .filter(function (s) { return r.filter === 'all' || uploadsOf(s.name).some(function (u) { return matches(u, r.filter); }); });
+    return list.map(function (s) {
+      const a = activity(s), pct = s.required ? Math.round(s.hrs / s.required * 100) : 0;
+      return folderTile({
+        href: link(s, null, null, r.filter), front: esc(s.initials), title: esc(s.name), mark: idleMark(s),
+        lines: '<small>' + esc(s.program) + (s.host ? ' · ' + esc(s.host) : '') + '</small><div class="bar bar--sage" style="margin-top:8px"><span style="width:' + pct + '%"></span></div>' +
+          '<small class="num" style="margin-top:4px">' + s.hrs + ' / ' + s.required + ' hours</small>' +
+          (a.never ? '<span class="absent">No time-in yet</span>' : a.absentToday && !a.level ? '<span class="absent">Not timed in today</span>' : ''),
+        dots: flagDots(uploadsOf(s.name))
+      });
+    });
+  }
+  function viewStudent(r) {
+    const s = r.student, mine = uploadsOf(s.name);
+    return REQS.map(function (req) {
+      if (req.id === 'evaluation') {
+        const files = evaluationsOf(s.name);
+        if (r.filter !== 'all') return '';
+        return folderTile({ href: link(s, req, null, r.filter), front: icon(req.icon), title: req.name, empty: !files.length,
+          lines: '<small>' + (files.length ? files.length + (files.length > 1 ? ' files' : ' file') + ' from the supervisor' : 'Empty') + '</small>' });
+      }
+      const files = mine.filter(function (u) { return u.req === req.id; });
+      const shown = files.filter(function (u) { return matches(u, r.filter); });
+      if (r.filter !== 'all' && !shown.length) return '';
+      const waiting = files.filter(function (u) { return u.status === 'review'; }).length;
+      const weeks = req.id === 'weekly' ? new Set(files.map(function (u) { return u.week; })).size : 0;
+      return folderTile({
+        href: link(s, req, null, r.filter), front: icon(req.icon), title: req.name, empty: !files.length,
+        lines: '<small>' + (!files.length ? 'Empty' : (weeks ? weeks + ' weeks · ' : '') + files.length + (files.length > 1 ? ' files' : ' file') + (waiting ? ' · ' + waiting + ' waiting' : '')) + '</small>',
+        dots: flagDots(files)
+      });
+    });
+  }
+  function viewWeeks(r) {
+    const files = uploadsOf(r.student.name).filter(function (u) { return u.req === 'weekly'; });
+    const weeks = Array.from(new Set(files.map(function (u) { return u.week; }))).sort(function (a, b) { return b - a; });
+    return weeks.map(function (n) {
+      const inWeek = files.filter(function (u) { return u.week === n; });
+      if (r.filter !== 'all' && !inWeek.some(function (u) { return matches(u, r.filter); })) return '';
+      const done = inWeek.every(function (u) { return u.status === 'approved'; });
+      return folderTile({
+        href: link(r.student, r.req, n, r.filter), front: 'W' + n, title: 'Week ' + n,
+        lines: '<small>' + weekRange(n, r.student) + ' · ' + inWeek.length + (inWeek.length > 1 ? ' files' : ' file') + (inWeek.length < 2 ? ', DTR or report missing' : '') + '</small>',
+        dots: done ? '<div class="flag-dots"><span class="flag-dot" style="--dot:var(--sage)">Approved</span></div>' : flagDots(inWeek)
+      });
+    });
+  }
+  function viewFiles(r) {
+    if (r.req.id === 'evaluation') return evaluationsOf(r.student.name).filter(function () { return r.filter === 'all'; }).map(evaluationTile);
+    return uploadsOf(r.student.name)
+      .filter(function (u) { return u.req === r.req.id && (r.req.id !== 'weekly' || u.week === r.week) && matches(u, r.filter); })
+      .map(fileTile);
+  }
+
+  /* ---------- 6. draw the page for the current address ---------- */
+  function render(moveFocus) {
+    const r = route();
+    const inWeekly = r.req && r.req.id === 'weekly' && !r.week;
+
+    // breadcrumb
+    const crumbs = [['Students', link(null, null, null, r.filter)]];
+    if (r.student) crumbs.push([esc(r.student.name), link(r.student, null, null, r.filter)]);
+    if (r.req) crumbs.push([r.req.name, link(r.student, r.req, null, r.filter)]);
+    if (r.week) crumbs.push(['Week ' + r.week, '']);
+    $('crumbs').innerHTML = crumbs.map(function (c, i) {
+      return i === crumbs.length - 1 ? '<b aria-current="page">' + c[0] + '</b>' : '<a href="' + c[1] + '">' + c[0] + '</a><span class="sep" aria-hidden="true">/</span>';
+    }).join('');
+
+    // filter chips: student counts at the top, file counts inside a student's folder.
+    // They are redrawn, so remember if one had keyboard focus and give it back after.
+    const chipHadFocus = !!document.activeElement.closest('#filters');
+    const scope = r.student ? uploadsOf(r.student.name) : null;
+    $('filters').innerHTML = FILTERS.map(function (x) {
+      const n = scope
+        ? scope.filter(function (u) { return x[0] === 'all' ? true : matches(u, x[0]); }).length
+        : OJ.students.filter(function (s) { return x[0] === 'all' || uploadsOf(s.name).some(function (u) { return matches(u, x[0]); }); }).length;
+      return '<a class="filter" href="' + link(r.student, r.req, r.week, x[0]) + '" aria-pressed="' + (x[0] === r.filter) + '" role="button">' + x[1] + '<span class="n">' + n + '</span></a>';
+    }).join('');
+    if (chipHadFocus) document.querySelector('#filters [aria-pressed="true"]').focus();
+
+    // the student strip, inside a student's folder
+    if (r.student) {
+      const s = r.student, a = activity(s), pct = s.required ? Math.round(s.hrs / s.required * 100) : 0;
+      $('strip').innerHTML = '<div class="card student-strip" style="margin-bottom:18px"><span class="avatar avatar--sage">' + esc(s.initials) + '</span>' +
+        '<div><b>' + esc(s.name) + '</b><small style="display:block;color:var(--muted);font-size:var(--fs-xs)">' + esc(s.program) + (s.host ? ' · ' + esc(s.host) : '') + ' · last time-in ' + a.last + '</small>' +
+        '<div class="conf"><div class="bar bar--sage"><span style="width:' + pct + '%"></span></div><span class="num" style="font-size:var(--fs-xs);font-weight:600">' + s.hrs + ' / ' + s.required + '</span></div></div>' +
+        '<div>' + (a.never ? '<span class="absent">No time-in yet</span>' : a.level ? '<span class="badge badge--' + (a.level === 'alert' ? 'bad' : 'flag') + '">No time-in for ' + a.missed + ' working days</span>'
+          : a.absentToday ? '<span class="absent">Not timed in today</span>' : '<span class="badge badge--ok">Timed in today</span>') + '</div></div>';
+    } else $('strip').innerHTML = '';
+
+    // the folders or files
+    const tiles = (!r.student ? viewStudents(r) : !r.req ? viewStudent(r) : inWeekly ? viewWeeks(r) : viewFiles(r)).filter(Boolean);
+    $('explorer').innerHTML = tiles.length ? tiles.join('')
+      : '<p class="hint explorer-empty">' + (r.filter === 'all' ? (r.student ? 'This folder is empty.' : 'No students in your programs yet. They show up here once the admin creates their accounts.') : 'Nothing here matches "' + FILTERS.find(function (x) { return x[0] === r.filter; })[1] + '".') + '</p>';
+    Array.from($('explorer').children).forEach(function (el, i) { el.style.setProperty('--i', i); });
+
+    // one line of totals
+    const waiting = OJ.uploads.filter(function (u) { return u.status === 'review'; }).length;
+    const idle = OJ.students.filter(function (s) { return activity(s).level; }).length;
+    $('summary').textContent = r.student
+      ? tiles.length + (tiles.length === 1 ? ' item' : ' items') + ' in this folder'
+      : OJ.students.length + ' students · ' + waiting + ' uploads waiting for you · ' + idle + (idle === 1 ? ' student' : ' students') + ' with no time-in for 3+ working days';
+    $('x-title').innerHTML = crumbs[crumbs.length - 1][0];
+    if (moveFocus) $('x-title').focus();
+  }
+
+  // move keyboard focus to the new folder's title only when a different folder opened
+  // (not when a filter chip was clicked, so the chips keep focus)
+  function currentPath() { return location.hash.replace(/^#/, '').split('?')[0]; }
+  let lastPath = currentPath();
+  window.addEventListener('hashchange', function () {
+    const path = currentPath();
+    render(path !== lastPath);
+    lastPath = path;
+  });
+  render(false);
+</script>
+{% endblock %}

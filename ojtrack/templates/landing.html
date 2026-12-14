@@ -43,10 +43,11 @@
     </button>
 
     <div class="login-panel" id="login-panel">
-      <form class="login-form" id="login-form" novalidate>
+      <form class="login-form" id="login-form" action="{% url 'login' %}" method="post" novalidate>
+        {% csrf_token %}
         <div class="field" id="f-user">
           <label for="username">Username</label>
-          <input class="input" id="username" name="username" autocomplete="username" placeholder="e.g. student">
+          <input class="input" id="username" name="username" autocomplete="username" placeholder="Your username">
           <p class="field-error" id="username-error" aria-live="polite"></p>
         </div>
         <div class="field" id="f-pass">
@@ -68,15 +69,9 @@
       <div class="hero-copy">
         <p class="eyebrow">For CBIT interns, host supervisors and coordinators</p>
         <h1>OJT hours and requirements, tracked in one place.</h1>
-        <p class="lede">Log your 486 hours, upload four requirements and see where each one stands. An AI pre-check reads every upload and flags what looks wrong. Your coordinator makes the final decision.</p>
-        <div class="demo">
-          <p class="demo-label">Open a demo account</p>
-          <div class="demo-chips">
-            <button class="chip" type="button" data-demo="student"><i data-icon="user"></i>Student</button>
-            <button class="chip" type="button" data-demo="supervisor"><i data-icon="building"></i>Supervisor</button>
-            <button class="chip" type="button" data-demo="coordinator"><i data-icon="checkCircle"></i>Coordinator</button>
-            <button class="chip" type="button" data-demo="admin"><i data-icon="settings"></i>Admin</button>
-          </div>
+        <p class="lede">Log your required hours, upload four requirements and see where each one stands. An AI pre-check reads every upload and flags what looks wrong. Your coordinator makes the final decision.</p>
+        <div class="hero-actions">
+          <button class="btn" type="button" data-focus-login><i data-icon="lock"></i>Sign in to OJTrack</button>
         </div>
       </div>
 
@@ -190,7 +185,7 @@
         <p>Each person sees only what their job needs, and nothing else.</p>
       </div>
       <div class="role-grid">
-        <a class="role-card" href="#" data-demo="student" data-no-leave>
+        <a class="role-card" href="#" data-focus-login data-no-leave>
           <div class="role-photo"><img src="{% static 'img/student.jpg' %}" alt="Three students working on laptops at a shared table" loading="lazy" width="1200" height="800"></div>
           <div class="role-body">
             <span class="role-tag">Student</span>
@@ -198,7 +193,7 @@
             <ul><li>Progress ring toward the required hours</li><li>Requirement checklist with each status</li><li>Why a document was flagged, in plain words</li></ul>
           </div>
         </a>
-        <a class="role-card" href="#" data-demo="supervisor" data-no-leave>
+        <a class="role-card" href="#" data-focus-login data-no-leave>
           <div class="role-photo"><img src="{% static 'img/supervisor.jpg' %}" alt="A supervisor guiding an intern at a laptop in an office" loading="lazy" width="1200" height="800"></div>
           <div class="role-body">
             <span class="role-tag">Host Supervisor</span>
@@ -206,7 +201,7 @@
             <ul><li>Pending entries grouped by trainee</li><li>Confirm or return with a short note</li><li>Totals for every assigned intern</li></ul>
           </div>
         </a>
-        <a class="role-card" href="#" data-demo="coordinator" data-no-leave>
+        <a class="role-card" href="#" data-focus-login data-no-leave>
           <div class="role-photo"><img src="{% static 'img/coordinator.jpg' %}" alt="Students and a teacher laughing around laptops in a library" loading="lazy" width="1200" height="800"></div>
           <div class="role-body">
             <span class="role-tag">OJT Coordinator</span>
@@ -214,7 +209,7 @@
             <ul><li>Flagged, unreadable and "Other" uploads first</li><li>The AI's notes beside the document</li><li>Approve, reject or ask for a new upload</li></ul>
           </div>
         </a>
-        <a class="role-card" href="#" data-demo="admin" data-no-leave>
+        <a class="role-card" href="#" data-focus-login data-no-leave>
           <div class="role-photo"><img src="{% static 'img/admin.jpg' %}" alt="A team planning on a wall of sticky notes" loading="lazy" width="1200" height="800"></div>
           <div class="role-body">
             <span class="role-tag">Admin</span>
@@ -334,7 +329,7 @@
       <path class="lm-check" d="M23 33l6.5 6.5L42 26" fill="none" stroke="#F9F6F3" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
     <h2 id="loader-title">Signing you in</h2>
-    <p class="loader-sub" id="loader-sub">Student · Andrea Villanueva</p>
+    <p class="loader-sub" id="loader-sub"></p>
     <ol class="loader-steps" id="loader-steps">
       <li>Checking your account</li>
       <li>Loading your role</li>
