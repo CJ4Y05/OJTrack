@@ -2,7 +2,7 @@
    The Django view builds it for the person who is signed in (core/pagedata.py) and
    app_base.html puts it in the page as <script id="oj-data" type="application/json">.
    Every page reads it through OJ. Lists for parts that are not built yet
-   (uploads, the AI check, evaluation forms) are empty, so those pages show
+   (the AI check, evaluation forms) are empty, so those pages show
    their "nothing yet" state. The landing page has no data: OJ stays empty there. */
 const OJ = (function () {
   const el = document.getElementById('oj-data');
@@ -16,7 +16,7 @@ const OJ = (function () {
     requirements: [],
     student: { hoursDone: 0, hoursPending: 0, weekly: [] },
     hoursLog: [], trainees: [], pendingLogs: [], evaluations: [],
-    queue: [], students: [], uploads: [],
+    queue: [], students: [], uploads: [], weeks: [],
     aiStats: { accuracy: 0, precision: 0, recall: 0, f1: 0, reviewed: 0 },
     accountList: [], programs: []
   }, data);
@@ -27,7 +27,9 @@ const FLAG = {
   passed:     { label: 'Passed checks', cls: 'ok' },
   flagged:    { label: 'Needs review',  cls: 'flag' },
   unreadable: { label: 'Unreadable',    cls: 'bad' },
-  other:      { label: 'Other',         cls: 'other' }
+  other:      { label: 'Other',         cls: 'other' },
+  // the AI pre-check arrives with iteration 4; until then uploads show this
+  pending:    { label: 'Not checked yet', cls: 'wait' }
 };
 const STATUS = {
   approved:  { label: 'Approved',          cls: 'ok' },
@@ -59,6 +61,22 @@ function api(url, body) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-CSRFToken': token ? token.content : '' },
     body: JSON.stringify(body || {}),
+    credentials: 'same-origin'
+  }).then(function (res) {
+    return res.json().catch(function () { return {}; }).then(function (data) {
+      if (!res.ok) { data.failed = true; data.status = res.status; }
+      return data;
+    });
+  }).catch(function () { return { failed: true, error: 'Could not reach the server. Check that it is running.' }; });
+}
+
+// send a form with a file (FormData) to a Django view and get JSON back
+function apiForm(url, formData) {
+  const token = document.querySelector('meta[name="csrf-token"]');
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'X-CSRFToken': token ? token.content : '' },
+    body: formData,
     credentials: 'same-origin'
   }).then(function (res) {
     return res.json().catch(function () { return {}; }).then(function (data) {

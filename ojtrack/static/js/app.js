@@ -8,22 +8,26 @@ const NAV = {
   student: [
     { page: 'dashboard', label: 'Dashboard', icon: 'home', href: '/student/' },
     { page: 'hours', label: 'Log hours', icon: 'clock', href: '/student/hours/' },
-    { page: 'requirements', label: 'Requirements', icon: 'file', href: '/student/requirements/', count: function () { return OJ.requirements.filter(function (r) { return r.status === 'missing'; }).length; } }
+    { page: 'requirements', label: 'Requirements', icon: 'file', href: '/student/requirements/', count: function () { return OJ.requirements.filter(function (r) { return r.status === 'missing'; }).length; } },
+    { page: 'search', label: 'Search', icon: 'search', href: '/search/' }
   ],
   supervisor: [
     { page: 'dashboard', label: 'Dashboard', icon: 'home', href: '/supervisor/' },
     { page: 'confirm', label: 'Confirm hours', icon: 'checkCircle', href: '/supervisor/confirm/', count: function () { return OJ.pendingLogs.length; } },
-    { page: 'evaluation', label: 'Evaluation forms', icon: 'file', href: '/supervisor/evaluation/' }
+    { page: 'evaluation', label: 'Evaluation forms', icon: 'file', href: '/supervisor/evaluation/' },
+    { page: 'search', label: 'Search', icon: 'search', href: '/search/' }
   ],
   coordinator: [
     { page: 'dashboard', label: 'Dashboard', icon: 'home', href: '/coordinator/' },
     { page: 'students', label: 'Students', icon: 'users', href: '/coordinator/students/', count: function () { return OJ.queue.length; } },
-    { page: 'evaluations', label: 'Evaluation forms', icon: 'file', href: '/coordinator/evaluations/' }
+    { page: 'evaluations', label: 'Evaluation forms', icon: 'file', href: '/coordinator/evaluations/' },
+    { page: 'search', label: 'Search', icon: 'search', href: '/search/' }
   ],
   admin: [
     { page: 'dashboard', label: 'Dashboard', icon: 'home', href: '/admin-panel/' },
     { page: 'accounts', label: 'Accounts', icon: 'users', href: '/admin-panel/accounts/' },
-    { page: 'program', label: 'Programs', icon: 'settings', href: '/admin-panel/program/' }
+    { page: 'program', label: 'Programs', icon: 'settings', href: '/admin-panel/program/' },
+    { page: 'search', label: 'Search', icon: 'search', href: '/search/' }
   ]
 };
 
@@ -96,6 +100,14 @@ function usefulBlock(role) {
     '</div><a class="btn btn--sage btn--sm sb-cta" href="/admin-panel/accounts/?new=1">Create account</a></div>';
 }
 
+// what the top-bar search box says it can find (each role searches only what it may see)
+const SEARCH_HINT = {
+  student: 'Search your documents, hours…',
+  supervisor: 'Search trainees, hours…',
+  coordinator: 'Search students, documents…',
+  admin: 'Search accounts, programs…'
+};
+
 // notifications come with the features that make them (hours, uploads, reviews)
 const NOTIFS = { student: [], supervisor: [], coordinator: [], admin: [] };
 
@@ -136,7 +148,9 @@ function buildShell() {
   document.getElementById('topbar').innerHTML = '' +
     '<button class="icon-btn tb-menu" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="sidebar">' + icon('menu') + '</button>' +
     '<div class="tb-title"><small>' + esc(me.roleLabel) + '</small><h1>' + body.dataset.title + '</h1></div>' +
-    '<div class="tb-search">' + icon('search') + '<label class="sr-only" for="tb-q">Search</label><input class="input" id="tb-q" type="search" placeholder="Search students, documents…"></div>' +
+    // the search box opens the search page (templates/search.html); that page has its own big box
+    (page === 'search' ? '<div class="tb-gap"></div>' :
+      '<form class="tb-search" role="search" action="/search/" method="get">' + icon('search') + '<label class="sr-only" for="tb-q">Search</label><input class="input" id="tb-q" name="q" type="search" placeholder="' + SEARCH_HINT[role] + '" autocomplete="off"></form>') +
     '<div class="notif"><button class="icon-btn" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="notif-panel">' + icon('bell') + (NOTIFS[role].length ? '<span class="dot"></span>' : '') + '</button>' +
       '<div class="notif-panel" id="notif-panel"><h2>Notifications</h2>' + notifs + '</div></div>' +
     '<div class="tb-term"><b>School year</b>' + esc(OJ.term.replace('AY ', '')) + '</div>';
@@ -182,6 +196,16 @@ function wireShell(scrim) {
   });
   document.addEventListener('click', function (e) {
     if (!e.target.closest('.notif')) { panel.classList.remove('is-open'); bell.setAttribute('aria-expanded', 'false'); }
+  });
+
+  // press "/" anywhere (outside a text box) to jump to the search box
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+    const box = document.getElementById('sq') || document.getElementById('tb-q');
+    e.preventDefault();
+    if (box && box.offsetParent !== null) { box.focus(); box.select(); }
+    else leaveTo('/search/');             // on a phone the top-bar box is hidden: open the page
   });
 
   document.addEventListener('keydown', function (e) {

@@ -33,7 +33,6 @@
 <script src="{% static 'js/evaluations.js' %}"></script>
 <script>
   const $ = function (id) { return document.getElementById(id); };
-  const REVIEW_URL = '{% url "coordinator_review_detail" %}';
   const EVAL_URL = '{% url "coordinator_evaluations" %}';
 
   // the folders inside every student's folder, one per requirement
@@ -126,9 +125,9 @@
     const waiting = u.status === 'review';
     const inner = '<div class="doc-icon" aria-hidden="true"><span class="doc-ext doc-ext--' + ext.toLowerCase() + '">' + ext + '</span></div>' +
       '<div><b>' + esc(u.name) + '</b><small>' + u.kind + (u.week ? ', Week ' + u.week : '') + ' · ' + u.uploaded + '</small></div>' +
-      '<div class="x-meta">' + badge(FLAG, u.flag) + (waiting ? '<span class="badge badge--wait">Waiting for you</span>' : '<span class="badge badge--ok">Approved</span>') + '</div>';
-    // waiting files open the review page; approved ones are already decided
-    return waiting ? '<a class="x-tile" href="' + REVIEW_URL + '?id=' + u.queueId + '">' + inner + '</a>' : '<div class="x-tile">' + inner + '</div>';
+      '<div class="x-meta">' + badge(FLAG, u.flag) + (waiting ? '<span class="badge badge--wait">Waiting for you</span>' : badge(STATUS, u.status)) + '</div>';
+    // a file opens in a new tab (the review page with the AI notes arrives with iteration 4)
+    return '<a class="x-tile" href="' + u.url + '" target="_blank" rel="noopener" data-no-leave>' + inner + '</a>';
   }
   function evaluationTile(f) {
     const ext = f.name.split('.').pop().toUpperCase(), e = f.evaluation;
@@ -183,14 +182,23 @@
   }
   function viewWeeks(r) {
     const files = uploadsOf(r.student.name).filter(function (u) { return u.req === 'weekly'; });
-    const weeks = Array.from(new Set(files.map(function (u) { return u.week; }))).sort(function (a, b) { return b - a; });
-    return weeks.map(function (n) {
+    // every week so far (Weekly Report + DTR files each, counted by the server), plus any week with files
+    const weeks = new Set(files.map(function (u) { return u.week; }));
+    for (let n = 1; n <= (r.student.weeksSoFar || 0); n++) weeks.add(n);
+    return Array.from(weeks).sort(function (a, b) { return b - a; }).map(function (n) {
       const inWeek = files.filter(function (u) { return u.week === n; });
       if (r.filter !== 'all' && !inWeek.some(function (u) { return matches(u, r.filter); })) return '';
-      const done = inWeek.every(function (u) { return u.status === 'approved'; });
+      if (!inWeek.length) {
+        return folderTile({ href: link(r.student, r.req, n, r.filter), front: 'W' + n, title: 'Week ' + n, empty: true,
+          lines: '<small>' + weekRange(n, r.student) + ' · nothing uploaded yet</small>' });
+      }
+      // each kind (Weekly Report, DTR) can be several files; a week needs at least one of each
+      const has = function (kind) { return inWeek.some(function (u) { return u.kindId === kind && u.status !== 'returned'; }); };
+      const missing = !has('weekly_report') ? ', report missing' : !has('dtr') ? ', DTR missing' : '';
+      const done = !missing && inWeek.every(function (u) { return u.status !== 'review'; }) && inWeek.some(function (u) { return u.status === 'approved'; });
       return folderTile({
         href: link(r.student, r.req, n, r.filter), front: 'W' + n, title: 'Week ' + n,
-        lines: '<small>' + weekRange(n, r.student) + ' · ' + inWeek.length + (inWeek.length > 1 ? ' files' : ' file') + (inWeek.length < 2 ? ', DTR or report missing' : '') + '</small>',
+        lines: '<small>' + weekRange(n, r.student) + ' · ' + inWeek.length + (inWeek.length > 1 ? ' files' : ' file') + missing + '</small>',
         dots: done ? '<div class="flag-dots"><span class="flag-dot" style="--dot:var(--sage)">Approved</span></div>' : flagDots(inWeek)
       });
     });

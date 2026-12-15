@@ -6,6 +6,8 @@ Each class below is one table. Each attribute is one column. Django adds an
 `id` column (the primary key, PK) to every table by itself. A ForeignKey (FK)
 is a column that points at a row in another table.
 """
+import uuid
+
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
@@ -110,6 +112,15 @@ class HoursLog(models.Model):
         constraints = [models.UniqueConstraint(fields=['student', 'date'], name='one_log_per_day')]
 
 
+def submission_path(submission, filename):
+    """Where an upload is saved: submissions/<username>/<random>.pdf.
+
+    A random name, never the one the student chose, so nobody can guess a file's
+    address and two files never overwrite each other."""
+    ext = filename.rsplit('.', 1)[-1].lower()
+    return f'submissions/{submission.student.username}/{uuid.uuid4().hex}.{ext}'
+
+
 class Submission(models.Model):
     """One uploaded file. The weekly requirement is two of these a week (report + DTR)."""
 
@@ -128,8 +139,11 @@ class Submission(models.Model):
     student = models.ForeignKey(User, on_delete=models.CASCADE, related_name='submissions')
     requirement = models.ForeignKey(Requirement, on_delete=models.PROTECT, related_name='submissions')
     kind = models.CharField(max_length=15, choices=Kind.choices)
-    week = models.PositiveSmallIntegerField(null=True, blank=True)    # weekly report and DTR only
-    file = models.FileField(upload_to='submissions/')
+    # weekly report and DTR only: Week 1 is the week of the first Friday of the program (see weekly.py)
+    week = models.PositiveSmallIntegerField(null=True, blank=True)
+    # saved under a random name (see submission_path); original_name keeps the name the student chose
+    file = models.FileField(upload_to=submission_path)
+    original_name = models.CharField(max_length=150, blank=True)
     uploaded_at = models.DateTimeField(auto_now_add=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.REVIEW)
 

@@ -4,15 +4,18 @@ Before, static/js/data.js held made-up sample data. Now the view builds `OJ` her
 from the database for the person who is signed in, and app_base.html puts it in
 the page as JSON. The page scripts read it the same way as before.
 
-Lists for features that are not built yet (uploads, the AI check, evaluation
-forms) stay empty, so those pages show their "nothing yet" state.
+Lists for features that are not built yet (the AI check, evaluation forms)
+stay empty, so those pages show their "nothing yet" state.
 """
 from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db.models import Max, Sum
 
+from django.urls import reverse
+
 from .models import HoursLog, Program, Requirement, Submission, User
+from .weekly import week_dates, weekly_count
 
 # what a requirement says before anything is uploaded
 EMPTY_NOTE = {
@@ -20,9 +23,13 @@ EMPTY_NOTE = {
 }
 # the weekly requirement is two files a week; each gets its own AI check and review
 WEEKLY_FILES = [
-    {'id': 'report', 'name': 'Weekly Report', 'checks': 'Name, week covered, tasks'},
+    {'id': 'weekly_report', 'name': 'Weekly Report', 'checks': 'Name, week covered, tasks'},
     {'id': 'dtr', 'name': 'DTR', 'checks': 'Name, dates and times, supervisor signature field'},
 ]
+# which requirement each kind of file belongs to (Requirement.slug)
+KIND_REQUIREMENT = {'cv': 'cv', 'weekly_report': 'weekly', 'dtr': 'weekly', 'final_report': 'final', 'coc': 'coc'}
+# the kind of file for each requirement that is not weekly (each may still be several files)
+SINGLE_KIND = {'cv': 'cv', 'final': 'final_report', 'coc': 'coc'}
 
 
 def initials(name):
@@ -54,8 +61,8 @@ def program_info(p):
         'lunchMinutes': p.lunch_minutes,
         'startDate': p.start_date.isoformat(),
         'endDate': nice_date(p.end_date),
-        # Monday of Week 1
-        'startWeek': (p.start_date - timedelta(days=p.start_date.weekday())).isoformat(),
+        # Monday of Week 1 (the week of the program's first Friday, see weekly.py)
+        'startWeek': week_dates(p, 1)[0].isoformat(),
     }
 
 
@@ -70,10 +77,31 @@ def confirmed_hours(student):
     return num(total or Decimal(0))
 
 
+def last_time_in(student):
+    return student.hours_logs.aggregate(d=Max('date'))['d']
+
+
+def weeks_of(student, today=None):
+    """The weekly count for one student (see weekly.py)."""
+    return weekly_count(student.program, today or date.today(), confirmed_hours(student), last_time_in(student))
+
+
 def approved_count(student):
     """How many of the 4 requirements are fully approved."""
-    approved = Submission.objects.filter(student=student, status=Submission.Status.APPROVED)
-    return approved.values('requirement').distinct().count()
+    return sum(r['status'] == 'approved' for r in requirements_for(student))
+
+
+def upload_row(sub):
+    """One uploaded file, as the student's list and the coordinator's folders show it."""
+    return {
+        'id': sub.id, 'student': sub.student.display_name, 'req': KIND_REQUIREMENT[sub.kind],
+        'kindId': sub.kind, 'kind': sub.get_kind_display(), 'week': sub.week,
+        'name': sub.original_name or sub.file.name.rsplit('/', 1)[-1],
+        'uploaded': nice_date(sub.uploaded_at.date()), 'status': sub.status,
+        # the AI pre-check arrives with iteration 4; until then every file says "Not checked yet"
+        'flag': sub.ai_validation.flag if hasattr(sub, 'ai_validation') else 'pending',
+        'url': reverse('submission_file', args=[sub.id]),
+    }
 
 
 def me_info(u):
@@ -97,27 +125,70 @@ def me_info(u):
     return info
 
 
+def weeks_uploaded(subs):
+    """Week numbers that have both files (Weekly Report and DTR) uploaded and not returned."""
+    have = {}
+    for s in subs:
+        if s.kind in ('weekly_report', 'dtr') and s.week and s.status != Submission.Status.RETURNED:
+            have.setdefault(s.week, set()).add(s.kind)
+    return sorted(w for w, kinds in have.items() if len(kinds) == 2)
+
+
+def weekly_status(subs, weeks):
+    """Status and note of the Weekly Report with DTR requirement.
+
+    It is approved when every week of the whole OJT has both files approved.
+    The note counts the weeks; it never mentions a day of the week, because
+    requirements have no deadlines.
+    """
+    done = len(weeks_uploaded(subs))
+    approved = {}
+    for s in subs:
+        if s.status == Submission.Status.APPROVED and s.week:
+            approved.setdefault(s.week, set()).add(s.kind)
+    all_approved = weeks['total'] and weeks['soFar'] == weeks['total'] and \
+        all(len(approved.get(w, ())) == 2 for w in range(1, weeks['total'] + 1))
+    note = f"{min(done, weeks['total'])} of {weeks['total']} weeks uploaded"
+    if weeks['soFar']:
+        note += f" · {weeks['soFar']} week{'s' if weeks['soFar'] > 1 else ''} so far"
+    if all_approved:
+        return 'approved', 'All weeks approved by your coordinator'
+    if any(s.status == Submission.Status.REVIEW for s in subs):
+        return 'review', note
+    return 'missing', note if weeks['total'] else 'Not uploaded yet'
+
+
 def requirements_for(student=None):
-    """The 4 requirements, with this student's status on each (all 'missing' until uploads exist)."""
+    """The 4 requirements, with this student's status on each."""
     rows = []
+    weeks = weeks_of(student) if student else {'soFar': 0, 'total': 0, 'current': 0}
     for r in Requirement.objects.all():
-        subs = Submission.objects.filter(student=student, requirement=r) if student else Submission.objects.none()
-        if subs.filter(status=Submission.Status.APPROVED).exists():
-            status, note = 'approved', 'Approved by your coordinator'
-        elif subs.filter(status=Submission.Status.REVIEW).exists():
-            status, note = 'review', 'With your coordinator'
+        subs = list(Submission.objects.filter(student=student, requirement=r)) if student else []
+        if r.slug == 'weekly':
+            status, note = weekly_status(subs, weeks)
         else:
-            status, note = 'missing', EMPTY_NOTE.get(r.slug, 'Not uploaded yet')
+            # a requirement can be several files: anything still waiting means "with your coordinator"
+            states = {s.status for s in subs}
+            files = f" ({len(subs)} files)" if len(subs) > 1 else ''
+            if Submission.Status.REVIEW in states:
+                status, note = 'review', 'With your coordinator' + files
+            elif Submission.Status.APPROVED in states:
+                status, note = 'approved', 'Approved by your coordinator'
+            elif subs:
+                status, note = 'returned', 'Your coordinator asked for a new copy'
+            else:
+                status, note = 'missing', EMPTY_NOTE.get(r.slug, 'Not uploaded yet')
         row = {'id': r.slug, 'name': r.name, 'checks': r.checks, 'status': status, 'ai': None, 'note': note}
         if r.slug == 'weekly':
             row['files'] = WEEKLY_FILES
+            row['weeks'] = weeks
         rows.append(row)
     return rows
 
 
 def student_row(s):
     """One student, as the coordinator's folders and the supervisor's lists show them."""
-    last = s.hours_logs.aggregate(d=Max('date'))['d']
+    last = last_time_in(s)
     return {
         'id': s.username, 'name': s.display_name, 'initials': initials(s.display_name),
         'program': s.program.code if s.program else '',
@@ -129,6 +200,7 @@ def student_row(s):
         'reqs': f'{approved_count(s)} / {Requirement.objects.count()}',
         'lastTimeIn': last.isoformat() if last else None,
         'startWeek': program_info(s.program)['startWeek'] if s.program else None,
+        'weeksSoFar': weeks_of(s)['soFar'],
     }
 
 
@@ -185,6 +257,10 @@ def build_oj(u):
             'weekly': [{'d': (monday + timedelta(days=i)).strftime('%a'), 'h': week.get(monday + timedelta(days=i), 0)}
                        for i in range(6)],
         }
+        # the student's own uploads, and the dates of each week they can upload for
+        oj['uploads'] = [upload_row(x) for x in u.submissions.select_related('student', 'ai_validation')]
+        oj['weeks'] = [{'n': n, 'from': nice_date(week_dates(u.program, n)[0]), 'to': nice_date(week_dates(u.program, n)[1])}
+                       for n in range(1, weeks_of(u)['current'] + 1)]
 
     elif u.role == User.Role.SUPERVISOR:
         # a supervisor's trainees = the students assigned to them
@@ -196,6 +272,8 @@ def build_oj(u):
         oj['program'] = program_info(handled.first())
         students = User.objects.filter(role=User.Role.STUDENT, is_active=True, program__in=handled)
         oj['students'] = [student_row(s) for s in students.select_related('program', 'supervisor')]
+        oj['uploads'] = [upload_row(x) for x in Submission.objects.filter(student__in=students)
+                         .select_related('student', 'ai_validation')]
 
     elif u.role == User.Role.ADMIN:
         oj['accountList'] = [account_row(a) for a in User.objects.exclude(role=User.Role.ADMIN)

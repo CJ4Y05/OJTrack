@@ -388,5 +388,18 @@
 
   // opened from "Create account" elsewhere
   if (location.search.indexOf('new=1') > -1) setTimeout(function () { openModal('new-modal'); }, 400);
+
+  // opened from a search result: /admin-panel/accounts/#username shows that row
+  function showAccountFromHash() {
+    const user = decodeURIComponent(location.hash.slice(1));
+    const btn = user && Array.from(document.querySelectorAll('.js-reset')).find(function (b) { return b.dataset.user === user; });
+    if (!btn) return;
+    const tr = btn.closest('tr');
+    tr.scrollIntoView({ block: 'center', behavior: REDUCED ? 'auto' : 'smooth' });
+    tr.style.background = 'var(--sage-20)';
+    setTimeout(function () { tr.style.transition = 'background-color 1s'; tr.style.background = ''; }, 1600);
+  }
+  showAccountFromHash();
+  window.addEventListener('hashchange', showAccountFromHash);
 </script>
 {% endblock %}

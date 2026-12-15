@@ -6,8 +6,12 @@
   page's data from the database (pagedata.build_oj).
 - The admin's small JSON endpoints: create an account, reset a password,
   add a program, save a program's settings.
+- Requirement uploads: a student sends one or more files (upload_requirement)
+  or takes back one still waiting (remove_submission), and the student or their
+  coordinator opens a file (submission_file).
 """
 import json
+import mimetypes
 import re
 import secrets
 from datetime import date
@@ -16,13 +20,14 @@ from django.contrib.auth import authenticate, login, logout, update_session_auth
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.db import transaction
-from django.http import JsonResponse
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from .models import Program, User
-from .pagedata import account_row, build_oj, program_row
+from .models import Program, Requirement, Submission, User
+from .pagedata import KIND_REQUIREMENT, account_row, build_oj, program_row, requirements_for, upload_row, weeks_of
+from .search import run_search
 
 # each role's dashboard (the URL names in urls.py)
 ROLE_HOME = {
@@ -97,6 +102,27 @@ def role_page(template_name, role):
             return redirect(home_url(user))
         return render(request, template_name, {'oj': build_oj(user)})
     return view
+
+
+# ---------- search (every role; each searches only what it may see, see search.py) ----------
+
+@login_required
+def search_page(request):
+    """The search page. /search/?q=andrea&type=documents opens with those results."""
+    user = request.user
+    if user.must_change_password:
+        return redirect('password_change')
+    oj = build_oj(user)
+    oj['search'] = run_search(user, request.GET.get('q', ''), request.GET.get('type', 'all'))
+    return render(request, 'search.html', {'oj': oj})
+
+
+@login_required
+def search_results(request):
+    """The same results as JSON, so the page can update while the person types."""
+    if request.user.must_change_password:
+        return JsonResponse({'error': 'Change your password first.'}, status=403)
+    return JsonResponse(run_search(request.user, request.GET.get('q', ''), request.GET.get('type', 'all')))
 
 
 # ---------- admin: accounts and programs (JSON) ----------
@@ -198,6 +224,9 @@ def api_account_delete(request, username):
         return JsonResponse({'error': user.display_name + ' has review decisions on record, so the account '
                                       'cannot be deleted. Those decisions are needed for the AI accuracy figures.'}, status=400)
     name = user.display_name
+    # the database rows go with the account (CASCADE), but the files on disk must be removed by hand
+    for sub in user.submissions.all():
+        sub.file.delete(save=False)
     user.delete()
     return JsonResponse({'deleted': username, 'name': name})
 
@@ -285,3 +314,120 @@ def api_program_delete(request, code):
                                       'Delete their accounts first.'}, status=400)
     program.delete()
     return JsonResponse({'deleted': code})
+
+
+# ---------- requirement uploads (iteration 3) ----------
+
+MAX_UPLOAD = 10 * 1024 * 1024          # 10 MB
+# the first bytes of each allowed file type, so a renamed .exe is not accepted as a .pdf
+FILE_START = {'pdf': [b'%PDF'], 'png': [b'\x89PNG'], 'jpg': [b'\xff\xd8\xff'], 'jpeg': [b'\xff\xd8\xff']}
+
+
+MAX_FILES = 20                         # files in one send
+
+
+def check_file(upload):
+    """What is wrong with one uploaded file, or '' when it is fine."""
+    ext = upload.name.rsplit('.', 1)[-1].lower() if '.' in upload.name else ''
+    if ext not in FILE_START:
+        return upload.name + ': use a PDF, JPG or PNG file.'
+    if upload.size > MAX_UPLOAD:
+        return upload.name + ' is bigger than 10 MB.'
+    head = upload.read(8)
+    upload.seek(0)
+    if not any(head.startswith(start) for start in FILE_START[ext]):
+        return upload.name + ' is not a real ' + ext.upper() + '. Save it again as PDF, JPG or PNG.'
+    return ''
+
+
+def student_lists(student):
+    """The student's requirements and uploads, sent back so the page can redraw without reloading."""
+    return {'requirements': requirements_for(student),
+            'uploads': [upload_row(x) for x in student.submissions.select_related('student', 'ai_validation')]}
+
+
+@require_POST
+@login_required
+def upload_requirement(request):
+    """A student uploads one or more files for one requirement: their CV, a week's
+    Weekly Report or DTR, the Final Report or the Certificate of Completion.
+
+    A requirement can be several files (for example the daily pages and photos of a
+    weekly report). Each file becomes its own Submission, so each one gets its own
+    AI check and its own coordinator review, and the ERD stays at 7 tables.
+
+    The files wait for the coordinator. The AI pre-check (iteration 4) will only
+    flag them; it never approves or rejects.
+    """
+    student = request.user
+    if student.role != User.Role.STUDENT:
+        return JsonResponse({'error': 'Only students upload requirements.'}, status=403)
+
+    kind = request.POST.get('kind')
+    uploads = request.FILES.getlist('files')
+    errors = {}
+    if kind not in KIND_REQUIREMENT:
+        errors['kind'] = 'Choose which requirement this is.'
+
+    week = None
+    if kind in ('weekly_report', 'dtr'):
+        try:
+            week = int(request.POST.get('week'))
+        except (TypeError, ValueError):
+            week = 0
+        if not 1 <= week <= weeks_of(student)['current']:
+            errors['week'] = 'Choose one of the weeks in the list.'
+
+    if not uploads:
+        errors['file'] = 'Choose at least one file.'
+    elif len(uploads) > MAX_FILES:
+        errors['file'] = f'Send at most {MAX_FILES} files at a time.'
+    else:
+        # every file must be fine; if one is not, none are saved
+        problems = [p for p in (check_file(u) for u in uploads) if p]
+        if problems:
+            errors['file'] = ' '.join(problems)
+    if errors:
+        return JsonResponse({'errors': errors}, status=400)
+
+    if Submission.objects.filter(student=student, kind=kind, week=week, status=Submission.Status.APPROVED).exists():
+        return JsonResponse({'errors': {'kind': 'Your coordinator already approved this one.'}}, status=400)
+
+    requirement = Requirement.objects.get(slug=KIND_REQUIREMENT[kind])
+    # all files or none: if saving one fails, the database forgets the others too
+    with transaction.atomic():
+        # models.submission_path saves each one under a random name in the student's own folder
+        subs = [Submission.objects.create(student=student, requirement=requirement, kind=kind, week=week,
+                                          file=u, original_name=u.name[-150:]) for u in uploads]
+    return JsonResponse({'added': [upload_row(s) for s in subs], **student_lists(student)})
+
+
+@require_POST
+@login_required
+def remove_submission(request, pk):
+    """A student takes back one of their own files, while it still waits for the coordinator.
+    Approved and returned files stay, so the coordinator's decisions are kept."""
+    sub = Submission.objects.filter(pk=pk, student=request.user).first()
+    if not sub:
+        raise Http404
+    if sub.status != Submission.Status.REVIEW:
+        return JsonResponse({'error': 'Only a file still waiting for your coordinator can be removed.'}, status=400)
+    sub.file.delete(save=False)
+    sub.delete()
+    return JsonResponse(student_lists(request.user))
+
+
+@login_required
+def submission_file(request, pk):
+    """Open one uploaded file. Only the student who sent it and the coordinator
+    of their program may see it (RA 10173). Everyone else gets "not found"."""
+    sub = Submission.objects.select_related('student__program').filter(pk=pk).first()
+    user = request.user
+    allowed = sub and (
+        sub.student_id == user.id or
+        (user.role == User.Role.COORDINATOR and sub.student.program and sub.student.program.coordinator_id == user.id)
+    )
+    if not allowed:
+        raise Http404
+    kind = mimetypes.guess_type(sub.file.name)[0] or 'application/octet-stream'
+    return FileResponse(sub.file.open('rb'), content_type=kind, filename=sub.original_name or None)

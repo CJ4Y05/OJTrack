@@ -1,0 +1,160 @@
+{% extends 'app_base.html' %}
+
+{% block title %}Search · OJTrack{% endblock %}
+{% block description %}Search what your role can see in OJTrack.{% endblock %}
+{% block role %}{{ oj.me.role }}{% endblock %}
+{% block page %}search{% endblock %}
+{% block page_title %}Search{% endblock %}
+
+{% block content %}
+      <div class="page-head">
+        <div><h2>Search</h2><p>Look for {{ oj.search.hint }}. You only see what your account can already open.</p></div>
+      </div>
+
+      <section class="card search-card" aria-label="Search box and filters">
+        {# works without JavaScript too: the form reloads the page with ?q= #}
+        <form class="search-box" id="s-form" role="search" action="{% url 'search' %}" method="get">
+          <i data-icon="search"></i>
+          <label class="sr-only" for="sq">Search</label>
+          <input class="input" id="sq" name="q" type="search" value="{{ oj.search.q }}" placeholder="Type to search" autocomplete="off" spellcheck="false">
+          <input type="hidden" name="type" id="s-type" value="{{ oj.search.group }}">
+          <kbd class="s-key" aria-hidden="true">/</kbd>
+        </form>
+        <div class="filters" role="group" aria-label="Show" id="s-filters"></div>
+      </section>
+
+      <section class="card" aria-labelledby="s-count">
+        <div class="card-head"><div><h3 id="s-count">Results</h3><p id="s-line"></p></div></div>
+        <div id="s-results" aria-live="polite"></div>
+      </section>
+{% endblock %}
+
+{% block page_scripts %}
+<script>
+  const $ = function (id) { return document.getElementById(id); };
+  const RESULTS_URL = '{% url "search_results" %}';
+  // example searches, so an empty page shows what can be typed
+  const EXAMPLES = {
+    student: ['cv', 'week 1', 'final report'],
+    supervisor: [],
+    coordinator: ['dtr', 'week 1', OJ.program ? OJ.program.code : ''],
+    admin: ['student', 'coordinator', OJ.programs[0] ? OJ.programs[0].code : '']
+  }[OJ.me.role].filter(Boolean);
+
+  let S = OJ.search;           // the current results: { q, group, groups, rows }
+
+  /* ---------- highlight the typed words in a result (text is escaped first) ---------- */
+  function marked(text, words) {
+    text = String(text || '');
+    const lower = text.toLowerCase(), hit = new Array(text.length).fill(false);
+    words.forEach(function (w) {
+      for (let i = lower.indexOf(w); w && i > -1; i = lower.indexOf(w, i + 1)) {
+        for (let j = i; j < i + w.length; j++) hit[j] = true;
+      }
+    });
+    let out = '', open = false;
+    for (let i = 0; i < text.length; i++) {
+      if (hit[i] !== open) { out += hit[i] ? '<mark class="s-hit">' : '</mark>'; open = hit[i]; }
+      out += esc(text[i]);
+    }
+    return out + (open ? '</mark>' : '');
+  }
+
+  /* ---------- draw ---------- */
+  function lead(r) {
+    if (r.initials) return '<span class="avatar avatar--sm' + (r.group === 'students' ? ' avatar--sage' : '') + '">' + esc(r.initials) + '</span>';
+    if (r.ext) return '<span class="li-icon s-ext s-ext--' + esc(r.ext) + '">' + esc(r.ext.toUpperCase()) + '</span>';
+    return '<span class="li-icon">' + icon(r.icon) + '</span>';
+  }
+  function resultRow(r, words) {
+    const status = r.status && STATUS[r.status] ? badge(STATUS, r.status) : '';
+    return '<a class="list-item s-result" href="' + esc(r.url) + '"' + (r.newTab ? ' target="_blank" rel="noopener" data-no-leave' : '') + '>' +
+      lead(r) +
+      '<span class="list-main"><b>' + marked(r.title, words) + '</b><small>' + marked(r.sub, words) + '</small></span>' +
+      '<span class="s-meta">' + (r.meta ? '<span class="num hint">' + esc(r.meta) + '</span>' : '') + status + '</span>' +
+      icon('arrow', 's-go') + '</a>';
+  }
+  function drawFilters() {
+    const total = S.groups.reduce(function (n, g) { return n + g.count; }, 0);
+    const chip = function (id, label, count) {
+      return '<button class="filter" type="button" data-g="' + id + '" aria-pressed="' + (S.group === id) + '">' + label +
+        (S.q ? '<span class="s-n num">' + count + '</span>' : '') + '</button>';
+    };
+    $('s-filters').innerHTML = chip('all', 'All', total) + S.groups.map(function (g) { return chip(g.id, g.label, g.count); }).join('');
+  }
+  function drawResults() {
+    const words = S.q.toLowerCase().split(/\s+/).filter(Boolean);
+    const groups = S.groups.filter(function (g) { return S.group === 'all' || g.id === S.group; });
+    const shown = groups.reduce(function (n, g) { return n + g.count; }, 0);
+
+    if (!S.q) {
+      $('s-count').textContent = 'Start typing';
+      $('s-line').textContent = 'Results show here as you type.';
+      $('s-results').innerHTML = '<div class="empty-note">' + icon('search') + '<div>Search ' +
+        S.groups.map(function (g) { return g.label.toLowerCase(); }).join(', ').replace(/, ([^,]*)$/, ' and $1') + '.' +
+        (EXAMPLES.length ? ' Try <span class="s-tries">' + EXAMPLES.map(function (x) { return '<button class="link s-try" type="button">' + esc(x) + '</button>'; }).join(', ') + '</span>.' : '') + '</div></div>';
+      return;
+    }
+    $('s-count').textContent = shown + (shown === 1 ? ' result' : ' results');
+    $('s-line').textContent = 'for “' + S.q + '”' + (S.group === 'all' ? '' : ' in ' + groups[0].label);
+
+    if (!shown) {
+      // nothing in this filter: say where else there are results, if anywhere
+      const elsewhere = S.groups.filter(function (g) { return g.count; });
+      $('s-results').innerHTML = '<div class="empty-note">' + icon('info') + '<div>Nothing matches “' + esc(S.q) + '”' + (S.group === 'all' ? '' : ' in ' + esc(groups[0].label)) + '. ' +
+        (elsewhere.length ? 'Found in ' + elsewhere.map(function (g) { return '<button class="link s-jump" type="button" data-g="' + g.id + '">' + esc(g.label) + ' (' + g.count + ')</button>'; }).join(', ') + '.'
+          : 'Check the spelling, or use fewer words.') + '</div></div>';
+      return;
+    }
+    $('s-results').innerHTML = groups.filter(function (g) { return g.count; }).map(function (g) {
+      const rows = S.rows.filter(function (r) { return r.group === g.id; });
+      const more = g.count - rows.length;
+      return '<div class="s-group">' + (S.group === 'all' ? '<h4 class="s-group-head">' + esc(g.label) + ' <span class="num">' + g.count + '</span></h4>' : '') +
+        '<div class="list">' + rows.map(function (r) { return resultRow(r, words); }).join('') + '</div>' +
+        (more > 0 ? '<p class="hint s-more">' + more + ' more. Add a word to narrow it down.</p>' : '') + '</div>';
+    }).join('');
+  }
+  function draw() { drawFilters(); drawResults(); }
+
+  /* ---------- ask the server (while typing, at most one request at a time counts) ---------- */
+  let asked = 0, timer = null;
+  function search(q, group) {
+    const n = ++asked;
+    const params = new URLSearchParams({ q: q, type: group });
+    // keep the address in step, so Back, reload and a shared link show the same results
+    const qs = q ? params.toString() : (group !== 'all' ? 'type=' + group : '');
+    history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
+    $('s-type').value = group;
+    fetch(RESULTS_URL + '?' + params.toString(), { credentials: 'same-origin' })
+      .then(function (res) { return res.json(); })
+      .then(function (data) { if (n === asked && data.groups) { S = data; draw(); } })
+      .catch(function () { if (n === asked) $('s-line').textContent = 'Could not reach the server. Check that it is running.'; });
+  }
+
+  $('sq').addEventListener('input', function () {
+    clearTimeout(timer);
+    const q = this.value;
+    timer = setTimeout(function () { search(q.trim(), S.group); }, 180);
+  });
+  $('s-form').addEventListener('submit', function (e) { e.preventDefault(); clearTimeout(timer); search($('sq').value.trim(), S.group); });
+  $('s-filters').addEventListener('click', function (e) {
+    const b = e.target.closest('[data-g]'); if (!b) return;
+    S.group = b.dataset.g;
+    draw();                                   // switch at once with what we have, then refresh
+    const chip = $('s-filters').querySelector('[data-g="' + S.group + '"]');   // the chips were redrawn: keep focus
+    if (chip) chip.focus();
+    search($('sq').value.trim(), S.group);
+  });
+  $('s-results').addEventListener('click', function (e) {
+    const t = e.target.closest('.s-try');
+    if (t) { $('sq').value = t.textContent; $('sq').focus(); search(t.textContent, S.group); return; }
+    const j = e.target.closest('.s-jump');
+    if (j) { S.group = j.dataset.g; search($('sq').value.trim(), S.group); }
+  });
+
+  draw();
+  // the cursor goes into the box, at the end of what is already typed
+  $('sq').focus();
+  $('sq').setSelectionRange($('sq').value.length, $('sq').value.length);
+</script>
+{% endblock %}

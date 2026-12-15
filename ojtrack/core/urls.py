@@ -20,11 +20,18 @@ urlpatterns = [
     path('login/', views.sign_in, name='login'),
     path('logout/', views.sign_out, name='logout'),
     path('password/', views.password_change, name='password_change'),
+    # search, for every role (each role searches only what it may see)
+    path('search/', views.search_page, name='search'),
+    path('search/results/', views.search_results, name='search_results'),
 
     # Student
     path('student/', role_page('student/dashboard.html', S), name='student_dashboard'),
     path('student/hours/', role_page('student/hours.html', S), name='student_hours'),
     path('student/requirements/', role_page('student/requirements.html', S), name='student_requirements'),
+    path('student/requirements/upload/', views.upload_requirement, name='upload_requirement'),
+    path('student/requirements/<int:pk>/remove/', views.remove_submission, name='remove_submission'),
+    # one uploaded file, for the student who sent it and their coordinator only
+    path('files/<int:pk>/', views.submission_file, name='submission_file'),
 
     # Host Supervisor
     path('supervisor/', role_page('supervisor/dashboard.html', H), name='supervisor_dashboard'),
