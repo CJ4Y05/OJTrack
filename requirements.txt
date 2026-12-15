@@ -1,1 +1,5 @@
 Django>=5.2,<5.3
+# PostgreSQL driver for Django
+psycopg[binary]>=3.2,<4
+# reads the database password and secret key from the .env file
+python-dotenv>=1.0,<2

@@ -6,3 +6,6 @@ __pycache__/
 # local database and secrets (the Neon connection string goes in .env)
 db.sqlite3
 .env
+
+# uploaded files (student photos and documents)
+ojtrack/media/
